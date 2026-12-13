@@ -3,7 +3,7 @@
 ;;; `load`, an editor evaluating the buffer, flake.nix parsing :version --
 ;;; the file is read in whatever package happens to be current, and an
 ;;; unqualified `defsystem` then fails to read at all. See
-;;; PACKAGE_STANDARD.md "asd の書き方".
+;;; PACKAGE_STANDARD.org "asd の書き方".
 (in-package #:asdf-user)
 
 (defsystem "cl-asciiquarium"
@@ -95,7 +95,7 @@ repository. SBCL only."
   :build-pathname "asciiquarium"
   :entry-point "cl-asciiquarium:image-entry-point"
   ;; Mandatory. Without it `asdf:test-system "cl-asciiquarium"` succeeds while
-  ;; running zero tests. See PACKAGE_STANDARD.md.
+  ;; running zero tests. See PACKAGE_STANDARD.org.
   :in-order-to ((test-op (test-op "cl-asciiquarium/test"))))
 
 ;;; The test system is `cl-asciiquarium/test` (singular, slash-separated) with
@@ -115,7 +115,7 @@ repository. SBCL only."
   ;; Test-only: cl-tty-kit for DECODE-INPUT (t/input-test.lisp builds
   ;; KEY-EVENTs from a plain string; see t/package.lisp). It is already the
   ;; main system's own dependency, at the same layer, so this stays within
-  ;; DEPENDENCY_POLICY.md's test-only-dependency limit.
+  ;; DEPENDENCY_POLICY.org's test-only-dependency limit.
   :depends-on ("cl-asciiquarium" "cl-weave" "cl-tty-kit")
   :pathname "t"
   :serial t

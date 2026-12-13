@@ -51,7 +51,7 @@ jobs:
 
       # Creates the release as an empty draft. This workflow does not produce a
       # release body at all; the GitHub Release description is the only
-      # canonical changelog in this org (see RELEASE_STANDARD.md). After this
+      # canonical changelog in this org (see RELEASE_STANDARD.org). After this
       # job goes green the maintainer fills the body in and publishes:
       #
       #   gh release edit "$GITHUB_REF_NAME" --notes-file <file> --draft=false

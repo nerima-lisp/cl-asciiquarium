@@ -10,7 +10,12 @@
     # this repository's entire required-output table, so none of it is
     # spelled out here and none of it can drift from the other repositories.
     cl-nix-forge = {
-      url = "github:nerima-lisp/cl-nix-forge/v0.5.0";
+      url = "github:nerima-lisp/cl-nix-forge/v0.8.0";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
+    orgsite = {
+      url = "github:nerima-lisp/orgsite/v0.1.0";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -19,7 +24,7 @@
     # would break this repo's CI without warning the moment upstream pushes
     # to main. `flake = false`: only the source tree is needed (to build a
     # `lispDerivation` below), never these repos' own flake outputs -- see
-    # DEPENDENCY_POLICY.md "姉妹パッケージは flake = false で引きます".
+    # DEPENDENCY_POLICY.org "姉妹パッケージは flake = false で引きます".
     cl-tty-kit = {
       url = "github:nerima-lisp/cl-tty-kit/v1.9.1";
       flake = false;
@@ -36,7 +41,7 @@
     # cl-cli's OWN :depends-on must be satisfied by giving THEIR
     # lispDerivation calls a lispDependencies list (see `lispDependencies`
     # below) -- flattening every sibling into this repository's own list
-    # would not reach a nested build. See DEPENDENCY_POLICY.md's L1 table.
+    # would not reach a nested build. See DEPENDENCY_POLICY.org's L1 table.
     cl-codec-kit = {
       url = "github:nerima-lisp/cl-codec-kit/v0.5.0";
       flake = false;
@@ -80,6 +85,7 @@
       self,
       nixpkgs,
       cl-nix-forge,
+      orgsite,
       cl-tty-kit,
       cl-cli,
       cl-codec-kit,
@@ -95,7 +101,7 @@
       # -- comes from this one list, so leaving aarch64-darwin out takes `nix
       # build` and `nix develop` off the development machine as well. That trade
       # was made on 2026-08-01 and reverted on 2026-08-02; aarch64-darwin carries
-      # no CI gate, which PACKAGE_STANDARD.md's "systems" section accepts
+      # no CI gate, which PACKAGE_STANDARD.org's "systems" section accepts
       # explicitly. aarch64-linux and x86_64-darwin are nobody's verification and
       # are not declared.
       systems = [
@@ -198,7 +204,7 @@
         # and the `mainProgram` declared in `meta` above is overwritten by
         # it unconditionally. Without this the delivered command is
         # `cl-asciiquarium`, contradicting the `:build-pathname` in the .asd
-        # and every `./result/bin/asciiquarium` in README.md and docs/.
+        # and every `./result/bin/asciiquarium` in README.org and docs/.
         pname = "asciiquarium";
 
         # `programPath`, because mkExecutable's non-Darwin (program-op) path
@@ -215,6 +221,7 @@
       };
 
       docs.root = ./docs;
+      docs.orgsite = orgsite;
 
       # ONE treefmt evaluation drives both `nix fmt` and `checks.formatting`.
       # Scope stays the preset's default of Nix only.

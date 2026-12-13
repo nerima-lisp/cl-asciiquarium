@@ -7,7 +7,7 @@
   (:use #:cl)
   ;; cl-tty-kit (L1): screens, sprites, entities, the tick loop, raw mode, and
   ;; input decoding. This is the whole rendering/IO substrate; see
-  ;; docs/src/reference/architecture.md for how the pieces below compose.
+  ;; docs/src/reference/architecture.org for how the pieces below compose.
   (:import-from #:cl-tty-kit
                 #:make-screen
                 #:screen-width
