@@ -12,6 +12,7 @@
     cl-nix-forge = {
       url = "github:nerima-lisp/cl-nix-forge/v0.8.0";
       inputs.nixpkgs.follows = "nixpkgs";
+      inputs.orgsite.follows = "orgsite";
     };
 
     orgsite = {
