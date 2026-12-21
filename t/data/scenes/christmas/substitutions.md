@@ -17,3 +17,4 @@ The comparison uses the 12 80×24 storyboard frames at scene offsets 0 and 275. 
 - Make the sledders follow the hill independently. The hat sled follows the storyboard through its midpoint and reaches the end by tick 495, as FR-007 requires.
 - Preserve the summoned sleigh's existing path. The story sleigh uses the storyboard crossing and releases presents at its position.
 - Use two houses below 80 columns, as in the 60-column storyboard. The three-house layout exceeded the 45% fill limit at 60×18 during snow.
+- Hide night stars during blizzards, as the storyboard's cloud band does, and restore them when the weather clears. The preceding three-run median ratio was 1.204, above NFR-004.

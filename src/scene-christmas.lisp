@@ -229,7 +229,10 @@
             (incf (world-render-change-count world))))))
     (let ((sky (christmas-find world :christmas-sky)))
       (when sky
-        (let ((frame (cond ((<= scene 2) 0) ((<= scene 4) 1) (t 2))))
+        (let ((frame (cond ((<= scene 2) 0)
+                           ((<= scene 4) 1)
+                           ((eq (world-weather world) :blizzard) 3)
+                           (t 2))))
           (unless (= frame (creature-frame-index sky))
             (setf (creature-frame-index sky) frame)
             (incf (world-render-change-count world))))))
@@ -290,7 +293,8 @@
                                                          (17 2 ".") (31 2 "*") (47 2 ".")
                                                          (72 2 "`-'") (11 3 ".") (25 3 "*")
                                                          (40 3 ".") (5 4 ".") (19 4 "*")
-                                                         (34 4 ".") (48 4 "*"))))
+                                                         (34 4 ".") (48 4 "*")))
+                              (christmas-sky-art world '((72 2 "`-'"))))
                      :x 0 :y 0
                      :z 1 :policy :none :style (color-style :fg :theme (world-theme world)))))
   (%add-world-creature world (christmas-tree world))

@@ -323,4 +323,13 @@
           (expect (christmas-test-count world :present) :to-be count)))))
   (it "uses two houses on the 60-column storyboard and three at 80 columns"
     (expect (christmas-test-count (make-world :scene :christmas :width 60 :height 18) :house) :to-be 2)
-    (expect (christmas-test-count (christmas-test-world) :house) :to-be 3)))
+    (expect (christmas-test-count (christmas-test-world) :house) :to-be 3))
+  (it "hides the stars in a blizzard and restores them in clear weather"
+    (let* ((world (christmas-test-world))
+           (sky (christmas-test-kind world :christmas-sky)))
+      (cl-asciiquarium::world-change-weather world :blizzard)
+      (christmas-test-at world 2200)
+      (expect (cl-asciiquarium::creature-frame-index sky) :to-be 3)
+      (cl-asciiquarium::world-change-weather world :clear)
+      (christmas-test-at world 2200)
+      (expect (cl-asciiquarium::creature-frame-index sky) :to-be 2))))
