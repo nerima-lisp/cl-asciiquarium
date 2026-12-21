@@ -37,15 +37,16 @@ and =v=. The fish-specific controls below apply only to =aquarium=.
 | Key                | Effect                                                                                 |
 |--------------------+----------------------------------------------------------------------------------------|
 | =q= / =Q= / Ctrl-C | Quit                                                                                   |
-| =r= / =R=          | Redraw the current scene    |
+| =r= / =R=          | Aquarium: remove fish, shark, guests, eggs, and fry; respawn fish; keep the background |
+|                    | christmas, winter, sakura: rebuild the current scene                                   |
 | Space              | Pause / resume the simulation                                                          |
 | =v= / =V=          | Switch to the next scene                                                               |
-| =t= / =T=          | Change the aquarium theme or advance the seasonal story                                 |
+| =t= / =T=          | Change the aquarium theme or advance the seasonal story                                |
 | =u= / =U=          | Toggle the status bar on the bottom row                                                |
 | =+= / ~=~          | Grow the target fish count by one (up to =--max-fish=, default 30)                     |
 | =-= / =_=          | Shrink the target fish count by one                                                    |
 | =s= / =S=          | Spawn a shark immediately (no-op under =--no-shark=)                                   |
-| =g= / =G=          | Spawn a scene-specific guest                                                            |
+| =g= / =G=          | Spawn a scene-specific guest                                                           |
 | =c= / =C=          | Spawn a school of six fish, when it fits under =--max-fish=                            |
 | =a= / =A=          | Spawn a ship that stops and lowers its anchor                                          |
 | =m= / =M=          | Spawn a submarine                                                                      |
