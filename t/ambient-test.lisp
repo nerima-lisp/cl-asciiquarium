@@ -49,4 +49,15 @@
         (dotimes (tick 550) (world-advance world))
         (unless (present-p) (error "Ambient missing in its scene"))
         (dotimes (tick 550) (world-advance world))
-        (when (present-p) (error "Ambient remained after its scene"))))))
+        (when (present-p) (error "Ambient remained after its scene")))))
+  (it "marks frame changes for rendering"
+    (let* ((declaration (cl-asciiquarium::make-ambient
+                         :kind :ambient-test :layer :far :path :frames
+                         :period 2 :role :muted :frames '("x" "y")))
+           (cl-asciiquarium::*scene-ambient* (list (cons :winter (list declaration))))
+           (world (make-world :scene :winter)))
+      (setf (cl-asciiquarium::world-tick world) 2
+            (cl-asciiquarium::world-render-change-count world) 0)
+      (cl-asciiquarium::advance-ambient world)
+      (unless (plusp (cl-asciiquarium::world-render-change-count world))
+        (error "Frame change was not marked for rendering")))))

@@ -79,10 +79,13 @@
       (when ambient
         (multiple-value-bind (x y) (ambient-position ambient (world-story-elapsed world)
                                                     (world-width world) (world-height world))
-          (setf (entity-x (creature-entity creature)) x
-                (entity-y (creature-entity creature)) y)
-          (unless (world-calm-p world)
-            (setf (creature-frame-index creature)
-                  (mod (floor (+ (world-story-elapsed world) (ambient-phase ambient))
-                              (ambient-period ambient))
-                       (length (ambient-frames ambient))))))))))
+          (let ((frame (if (world-calm-p world) (creature-frame-index creature)
+                           (mod (floor (+ (world-story-elapsed world) (ambient-phase ambient))
+                                       (ambient-period ambient))
+                                (length (ambient-frames ambient))))))
+            (unless (and (= x (creature-x creature)) (= y (creature-y creature))
+                         (= frame (creature-frame-index creature)))
+              (setf (entity-x (creature-entity creature)) x
+                    (entity-y (creature-entity creature)) y
+                    (creature-frame-index creature) frame)
+              (incf (world-render-change-count world)))))))))
