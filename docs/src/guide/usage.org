@@ -1,11 +1,22 @@
 #+TITLE: Keybindings and CLI
 * Keybindings
+Select =aquarium=, =christmas=, =winter=, or =sakura= with =--scene=.
+The default is =aquarium=. =christmas= shows a snowy village and Santa's
+sleigh; =winter= shows a snowy lake and wildlife; =sakura= shows blossoms
+and a pond. Press =v= to cycle through the scenes in that order.
+
+All four scenes accept =q=, =r=, Space, =g=, =t=, =n=, =w=, =u=, =h=,
+=p=, and =v=. Fish-specific controls apply only to =aquarium=.
+In the three seasonal scenes, =t= and =n= both advance the story to the
+next time of day. The =g= key calls a scene-specific guest: a sleigh in
+=christmas=, a bird in =winter=, or ducks or a koi in =sakura=.
+
 Decoded via cl-tty-kit's input decoder (=WORLD-APPLY-KEY-EVENT= in =src/input.lisp=):
 
 - =q=, =Q=, or Ctrl-C -- quit. The realtime loop's =stop= predicate is =WORLD-QUITP=, checked once per tick after that tick's frame has already been rendered, so the frame that caused the quit is always shown before exit.
 - =r= or =R= -- redraw. Calls =WORLD-REDRAW=, which removes every fish, the shark (if present), any bubbles in flight, every egg, fry, and heart, and every special guest (including a dolphin or sea monster mid-crossing), then repopulates a fresh set of fish at random lanes and speeds. Ships with their anchor and chain, submarines with their sonar rings, divers with their dinghy and rope, and coins from the chest go too, and so do the octopus's tentacle and ink cloud and any food. The background scenery (see [[*Screen layout][Screen layout]]) is left in place, along with the seabed's residents (vent plume, crab, octopus), as are the status bar and the help or dex panel if one is visible. An octopus that was reaching or hiding in its ink peeks over its rock again on the next tick.
 - Space -- pause or resume. =WORLD-ADVANCE= becomes a no-op while =WORLD-PAUSED-P= is true: the whole simulation freezes, not just the redraw, so nothing moves, ages, or spawns until unpaused.
-- =t= or =T= -- cycle the visual theme through =abyss=, =coral=, and =moonlight= (=WORLD-CYCLE-THEME=). The scene is recolored in place (=WORLD-SET-THEME=): no creature is removed, added, or moved, and no random number is drawn, so a seeded run is not reshuffled. Fish foreground colors come from each species' fixed color sets and the fish's palette index; only the background color follows the selected theme. The chosen theme also becomes the time of day, and the automatic time-of-day cycle restarts from it (=WORLD-CHANGE-DAYPART=; see [[*Weather and time of day][Weather and time of day]]). The gulls are the one exception to the in-place recolor: whenever the time of day changes, by a key or on its own, they come back under =coral= or =abyss= (=POPULATE-GULLS=) and fly off under =moonlight=.
+- =t= or =T= -- in =aquarium=, cycle the visual theme through =abyss=, =coral=, and =moonlight= (=WORLD-CYCLE-THEME=). The scene is recolored in place (=WORLD-SET-THEME=): no creature is removed, added, or moved, and no random number is drawn, so a seeded run is not reshuffled. Fish foreground colors come from each species' fixed color sets and the fish's palette index; only the background color follows the selected theme. The chosen theme also becomes the time of day, and the automatic time-of-day cycle restarts from it (=WORLD-CHANGE-DAYPART=; see [[*Weather and time of day][Weather and time of day]]). The gulls are the one exception to the in-place recolor: whenever the time of day changes, by a key or on its own, they come back under =coral= or =abyss= (=POPULATE-GULLS=) and fly off under =moonlight=.
 - =u= or =U= -- toggle the status bar on the bottom row (=WORLD-TOGGLE-HUD=); see [[*Status bar][Status bar]].
 - =+= or ~=~ -- grow the target fish count by one and add a fish (=WORLD-INCREASE-FISH-COUNT=), up to =--max-fish=.
 - =-= or =_= -- shrink the target fish count by one (=WORLD-DECREASE-FISH-COUNT=), down to zero. A live fish is removed only when more live fish than the new target remain, so pressing =-= while a refill is pending cancels the refill instead of taking another fish.
@@ -33,6 +44,7 @@ The =asciiquarium= binary (see =src/cli.lisp=, built via cl-cli):
 
 | Option          | Type                                        | Default                  | Effect                                                                                          |
 |-----------------+---------------------------------------------+--------------------------+-------------------------------------------------------------------------------------------------|
+| =--scene=       | =aquarium=, =christmas=, =winter=, =sakura= | =aquarium=               | Select the initial scene                                                                        |
 | =--width=       | integer                                     | detected terminal width  | Initial =WORLD= width                                                                           |
 | =--height=      | integer                                     | detected terminal height | Initial =WORLD= height                                                                          |
 | =--seed=        | integer                                     | none (unseeded)          | Seeds =cl:*random-state*= for a reproducible run                                                |
@@ -76,7 +88,11 @@ The chest, rock, and vent are placed only where they fit (see [[*Screen layout][
 - *The octopus* peeks over the rock. When a fish swims within 12 columns and 6 rows of the rock, it reaches a =()()= tentacle out and drags the fish into its den; the fish is replaced from the screen edge like an eaten one. When the shark, a landed anchor, or the submarine comes within 14 columns and 6 rows, the octopus spits a =▒= ink cloud that thins away over 50 ticks and hides behind the rock until the ink is gone.
 
 * Weather and time of day
-The weather starts =clear= and changes in a fixed order: =clear=, then =rain=, then =storm=, then =clear= again. The first change comes at tick 700, and each later weather lasts 500 to 900 ticks.
+In =christmas= and =winter=, weather cycles through =clear=, =snow=, and
+=blizzard=. In =sakura=, it cycles through =clear=, =rain=, and =storm=.
+=w= advances to the next weather in the current scene.
+
+In =aquarium=, the weather starts =clear= and changes in a fixed order: =clear=, then =rain=, then =storm=, then =clear= again. The first change comes at tick 700, and each later weather lasts 500 to 900 ticks.
 
 - *Rain* falls as ='= drops through the sky, with ripples on the row just under the waterline.
 - *A storm* covers the top two sky rows with a dark cloud band, slants its rain down to the left, and puts choppy =^= crests on the waterline. Ships and the fisher's boat bob up and down by a row. Now and then lightning lights every sky row white for two ticks with a zigzag bolt; =--calm= turns the flash off.

@@ -51,12 +51,10 @@ user presses `q')."
    :name "asciiquarium"
    :version (asciiquarium-version)
    :summary "An ASCII-art aquarium screensaver for the terminal."
-   :description "Swimming fish, a shark, rising bubbles, swaying seaweed, and
-periodic special guests (a ship that drops an anchor, a line of ducks, a
-leaping dolphin, a segmented sea monster), rendered live in the terminal.
-Press q to quit, r to redraw, space to pause, +/- to grow or shrink the fish
-count, s/g to spawn a shark/guest on demand, t to cycle themes, u to toggle
-the status bar, and h for the full key list."
+   :description "Swimming fish and seasonal scenes, rendered live in the terminal.
+Press q to quit, r to redraw, space to pause, v for the next scene,
+t to change the theme or advance the story, n for the next time of day,
+w for the next weather, u to toggle the status bar, and h for the full key list."
    :global-options
    (list (make-option :name "scene" :kind :value :choices '("aquarium" "christmas" "winter" "sakura") :description "Scene: aquarium, christmas, winter, or sakura (default aquarium).")
          (make-option :name "width" :kind :value :type :integer

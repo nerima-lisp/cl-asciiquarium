@@ -25,18 +25,27 @@ asciiquarium --width 100 --height 30 --seed 42 --fps 24 --theme coral
 
 Run =asciiquarium --help= for the full option list.
 
+Choose =--scene aquarium|christmas|winter|sakura= at startup. The default
+is =aquarium=. =christmas= shows a snowy village and Santa's sleigh;
+=winter= shows a snowy lake and wildlife; =sakura= shows blossoms and a pond.
+Press =v= to cycle through the scenes in that order.
+
 * Controls
+All scenes accept =q=, =r=, Space, =g=, =t=, =n=, =w=, =u=, =h=, =p=,
+and =v=. The fish-specific controls below apply only to =aquarium=.
+
 | Key                | Effect                                                                                 |
 |--------------------+----------------------------------------------------------------------------------------|
 | =q= / =Q= / Ctrl-C | Quit                                                                                   |
-| =r= / =R=          | Redraw: remove and respawn every fish, shark, guest, egg, and fry; background stays    |
+| =r= / =R=          | Redraw the current scene    |
 | Space              | Pause / resume the simulation                                                          |
-| =t= / =T=          | Cycle the visual theme, recoloring everything in place                                 |
+| =v= / =V=          | Switch to the next scene                                                               |
+| =t= / =T=          | Change the aquarium theme or advance the seasonal story                                 |
 | =u= / =U=          | Toggle the status bar on the bottom row                                                |
 | =+= / ~=~          | Grow the target fish count by one (up to =--max-fish=, default 30)                     |
 | =-= / =_=          | Shrink the target fish count by one                                                    |
 | =s= / =S=          | Spawn a shark immediately (no-op under =--no-shark=)                                   |
-| =g= / =G=          | Spawn a random special guest immediately                                               |
+| =g= / =G=          | Spawn a scene-specific guest                                                            |
 | =c= / =C=          | Spawn a school of six fish, when it fits under =--max-fish=                            |
 | =a= / =A=          | Spawn a ship that stops and lowers its anchor                                          |
 | =m= / =M=          | Spawn a submarine                                                                      |
