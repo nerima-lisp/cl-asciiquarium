@@ -182,7 +182,9 @@ probability."
 
 (defun maybe-spawn-scene-guest (world)
   (let ((spawners (cdr (assoc (world-scene world) *scene-guest-spawners*))))
-    (when spawners
+    (when (and spawners
+               (or (not (eq (world-scene world) :christmas))
+                   (member (world-story-number world) '(5 6))))
       (decf (world-guest-cooldown world))
       (when (<= (world-guest-cooldown world) 0)
         (funcall (nth (random (length spawners)) spawners) world)

@@ -333,8 +333,26 @@
                             :theme (world-theme world)))))))
 (register-creature-restyler :christmas-lights #'restyle-decor)
 
-(let ((definition (scene-definition-for :christmas)))
-  (setf (scene-definition-background definition) #'populate-christmas
+(progn
+ (defun christmas-shooting-star (world)
+   (when (and (member (world-story-number world) '(5 6))
+              (not (find :christmas-shooting-star (world-%creatures world) :key #'creature-kind)))
+     (let ((*scene-palette* :christmas))
+       (%add-world-creature world
+         (make-creature :world world :kind :christmas-shooting-star :frames '("*-") :x 0 :y 0 :dx 3/4 :dy 1/10
+                        :ttl 20 :z 1 :policy :none
+                        :style (color-style :far :theme (world-theme world))
+ :data (list :tick (lambda (world creature)
+                     (unless (member (world-story-number world) '(5 6))
+                       (setf (creature-removep creature) t)))))))))
+ (register-creature-restyler :christmas-shooting-star
+   (lambda (world creature)
+     (let ((*scene-palette* :christmas))
+       (%set-creature-colors creature :style (color-style :far :theme (world-theme world))))))
+ (setf *scene-guest-spawners*
+       (acons :christmas (list #'christmas-shooting-star)
+              (remove :christmas *scene-guest-spawners* :key #'car)))
+ (let ((definition (scene-definition-for :christmas))) (setf (scene-definition-background definition) #'populate-christmas
         (scene-definition-draw definition) #'advance-christmas
         (scene-definition-status definition) #'christmas-status
-        (scene-definition-guest definition) #'christmas-guest)))
+        (scene-definition-guest definition) #'christmas-guest))))

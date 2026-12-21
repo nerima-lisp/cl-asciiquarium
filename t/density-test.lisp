@@ -1,7 +1,7 @@
 (in-package #:cl-asciiquarium/test)
 
 (progn
-  (defparameter *density-motion-enabled* '((:christmas . nil) (:winter . nil) (:sakura . nil)))
+  (defparameter *density-motion-enabled* '((:christmas . t) (:winter . nil) (:sakura . nil)))
   (defun density-positions (world)
     (let ((positions (make-hash-table :test #'eq)))
       (dolist (creature (cl-asciiquarium::world-%creatures world) positions)

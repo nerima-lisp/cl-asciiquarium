@@ -403,7 +403,7 @@
       (cl-asciiquarium::world-change-weather world weather)
       (setf (cl-asciiquarium::world-weather-at world) 10000)
       (christmas-test-advance world tick)
-      (cl-asciiquarium::%drop-creature-kinds world '(:snow-sheet :snow-controller))
+      (cl-asciiquarium::%set-world-creatures world (remove-if (lambda (creature) (or (getf (cl-asciiquarium::creature-data creature) :ambient) (member (cl-asciiquarium::creature-kind creature) '(:snow-sheet :snow-controller :christmas-shooting-star)))) (cl-asciiquarium::world-%creatures world)))
       (draw-world screen world)
       screen)))
 

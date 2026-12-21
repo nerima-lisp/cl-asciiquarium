@@ -5,7 +5,7 @@ The comparison uses the 12 80×24 storyboard frames at scene offsets 0 and 275. 
 | Keyframes | Difference | Reason |
 | --- | --- | --- |
 | 1–12 | Status bar symbol, labels, creature count, snow level, and playing state | The application status bar reports the public creature kinds and snow level. The storyboard counts moving figures and uses a different mockup label. The shared status bar also serves the other scenes. |
-| 2, 4–7, 9, 11–12 | Chimney smoke position | The storyboard moves the smoke every 20 ticks. The implementer chose to keep smoke in the background image rather than animate it. |
+| 1–12 | Moving background figures and chimney smoke | The new drawings use ASCII. The storyboard comparison excludes the animated layers so it can check the fixed landscape. |
 | 4 | Ground visible through the children on one row | The sprite uses transparent spaces, so the ground remains visible underneath. |
 | 4–7, 9, 12 | Snow glyphs, positions, and accumulated snow | The implementation moves snow over time and changes accumulation with continuous weather. The storyboard uses a fixed snow lattice without a preceding weather history. Snow particles may cover underlying objects in either image. |
 | 5–12 | House window glyphs and switching times | The implementation uses `[*]` for lit windows so the state is visible without color. It switches the three houses in sequence; the storyboard depicts six windows with color and different switching times. |

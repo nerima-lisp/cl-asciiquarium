@@ -1,11 +1,8 @@
 (in-package #:cl-asciiquarium)
 
-(defstruct (ambient (:constructor %make-ambient))
-  kind layer path speed period phase scenes role frames x y amplitude small-p)
+(defstruct (ambient (:constructor %make-ambient)) kind layer path speed period phase scenes role frames x y amplitude small-p reference-p (start-phase 0) start-scene)
 
-(defun make-ambient (&key kind layer path (speed 1) period (phase 0)
-                          (scenes '(1 2 3 4 5 6)) role frames
-                          (x 0) (y 0) (amplitude 1) small-p)
+(defun make-ambient (&key kind layer path (speed 1) period (phase 0) (scenes '(1 2 3 4 5 6)) role frames (x 0) (y 0) (amplitude 1) small-p reference-p (start-phase 0) start-scene)
   (unless (and (keywordp kind) (uiop:string-prefix-p "AMBIENT-" (symbol-name kind))
                (member layer '(:far :middle :near))
                (member path '(:one-way :round-trip :sine :arc :frames))
@@ -13,11 +10,12 @@
                (integerp phase) (every (lambda (scene) (member scene '(1 2 3 4 5 6))) scenes)
                (member role '(:muted :far :snowdim)) (consp frames)
                (every #'stringp frames) (realp x) (realp y)
-               (realp amplitude) (not (minusp amplitude)))
+               (realp amplitude) (not (minusp amplitude))
+               (and (integerp start-phase) (or (null start-scene) (member start-scene scenes))) (<= 0 start-phase 549))
     (error "Invalid ambient declaration: ~S" kind))
   (%make-ambient :kind kind :layer layer :path path :speed speed :period period
                  :phase phase :scenes scenes :role role :frames frames
-                 :x x :y y :amplitude amplitude :small-p small-p))
+                 :x x :y y :amplitude amplitude :small-p small-p :reference-p reference-p :start-phase start-phase :start-scene start-scene))
 
 (defvar *scene-ambient* nil)
 
@@ -37,8 +35,10 @@
           (:sine (values (* distance triangle) (* (ambient-amplitude ambient) wave)))
           (:arc (values (* distance fraction) (* (- (ambient-amplitude ambient)) 4 fraction (- 1 fraction))))
           (:frames (values 0 0)))
-      (values (max 0 (min (1- width) (round (+ x dx))))
-              (max 0 (min (- height 2) (round (+ y dy))))))))
+      (let ((x-scale (if (ambient-reference-p ambient) (/ width 80) 1))
+            (y-scale (if (ambient-reference-p ambient) (/ (1- height) 23) 1)))
+        (values (max 0 (min (1- width) (round (* x-scale (+ x dx)))))
+                (max 0 (min (- height 2) (round (* y-scale (+ y dy))))))))))
 
 (defun ambient-declarations (world)
   (let ((declarations (cdr (assoc (world-scene world) *scene-ambient*))))
@@ -57,35 +57,46 @@
                           :style (color-style (ambient-role (getf (creature-data creature) :ambient))
                                               :theme (world-theme world)))))
 
-(defun populate-ambient (world)
-  (%set-world-creatures world
-                        (remove-if (lambda (creature) (getf (creature-data creature) :ambient))
-                                   (world-%creatures world)))
-  (dolist (declaration (ambient-declarations world))
-    (when (member (world-story-number world) (ambient-scenes declaration))
-    (register-creature-restyler (ambient-kind declaration) #'restyle-ambient)
-    (multiple-value-bind (x y) (ambient-position declaration (world-story-elapsed world)
-                                                (world-width world) (world-height world))
-      (%add-world-creature
-       world (make-creature :world world :kind (ambient-kind declaration)
-                            :frames (ambient-frames declaration) :x x :y y
-                            :z (ecase (ambient-layer declaration) (:far 1) (:middle 2) (:near 3))
-                            :policy :none :style (let ((*scene-palette* (world-scene world)))
-                                                   (color-style (ambient-role declaration) :theme (world-theme world)))
-                            :data (list :ambient declaration)))))))
+(progn
+ (defun ambient-active-p (world ambient)
+   (let ((scene (world-story-number world)))
+     (and (member scene (ambient-scenes ambient))
+          (or (and (ambient-start-scene ambient) (/= scene (ambient-start-scene ambient)))
+              (>= (mod (world-story-elapsed world) 550) (ambient-start-phase ambient))))))
+ (defun populate-ambient (world &key preserve)
+   (let ((wanted (remove-if-not (lambda (ambient) (ambient-active-p world ambient))
+                                (ambient-declarations world))))
+     (%set-world-creatures
+      world (remove-if (lambda (creature)
+                         (let ((ambient (getf (creature-data creature) :ambient)))
+                           (and ambient (or (not preserve) (not (member ambient wanted))))))
+                       (world-%creatures world)))
+     (dolist (declaration wanted)
+       (unless (find declaration (world-%creatures world)
+                     :key (lambda (creature) (getf (creature-data creature) :ambient)))
+         (register-creature-restyler (ambient-kind declaration) #'restyle-ambient)
+         (multiple-value-bind (x y) (ambient-position declaration (world-story-elapsed world)
+                                                     (world-width world) (world-height world))
+           (%add-world-creature
+            world (make-creature :world world :kind (ambient-kind declaration)
+                                 :frames (ambient-frames declaration) :x x :y y
+                                 :z (ecase (ambient-layer declaration) (:far 1) (:middle 2) (:near 3))
+                                 :policy :none :style (let ((*scene-palette* (world-scene world)))
+                                                        (color-style (ambient-role declaration) :theme (world-theme world)))
+                                 :data (list :ambient declaration)))))))))
 
 (defun advance-ambient (world)
   (unless (assoc (world-scene world) *scene-ambient*)
     (return-from advance-ambient nil))
   (let ((declarations (ambient-declarations world)))
     (when declarations
-      (let ((wanted (remove-if-not (lambda (ambient) (member (world-story-number world) (ambient-scenes ambient)))
+      (let ((wanted (remove-if-not (lambda (ambient) (ambient-active-p world ambient))
                                    declarations))
             (current (remove-if-not (lambda (creature) (getf (creature-data creature) :ambient))
                                     (world-%creatures world))))
         (unless (and (= (length wanted) (length current))
                      (every (lambda (ambient) (find ambient current :key (lambda (creature) (getf (creature-data creature) :ambient)))) wanted))
-          (populate-ambient world)))))
+          (populate-ambient world :preserve t)))))
   (dolist (creature (world-%creatures world))
     (let ((ambient (getf (creature-data creature) :ambient)))
       (when ambient
