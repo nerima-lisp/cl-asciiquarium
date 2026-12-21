@@ -333,3 +333,113 @@
       (cl-asciiquarium::world-change-weather world :clear)
       (christmas-test-at world 2200)
       (expect (cl-asciiquarium::creature-frame-index sky) :to-be 2))))
+
+(describe "christmas sky and narrow village"
+  (it "keeps each sun, moon and cloud contiguous at supported sizes"
+    (with-seeded-random-state (1)
+      (dolist (size '((60 18) (200 50)))
+        (destructuring-bind (width height) size
+          (let ((world (make-world :scene :christmas :width width :height height))
+                (screen (make-screen width height)))
+            (cl-asciiquarium::world-change-weather world :clear)
+            (dolist (entry '((0 ((71 0 "\\ | /") (71 1 "- O -") (71 2 "/ | \\")))
+                             (1100 ((69 4 ".-''-.") (68 5 "(      )")))
+                             (2200 ((72 0 ".-.") (71 1 "(  (") (72 2 "`-'")))))
+              (christmas-test-at world (first entry))
+              (draw-world screen world)
+              (dolist (part (second entry))
+                (destructuring-bind (x y text) part
+                  (let ((column (floor (* x width) 80))
+                        (row (if (<= y 2) y (+ (floor (* 4 (1- height)) 23) (- y 4)))))
+                    (loop for character across text for offset from 0
+                          unless (char= character #\Space) do
+                            (unless (char= character (cell-char (screen-cell screen (+ column offset) row)))
+                              (error "Sky mismatch ~S tick ~D at ~D,~D" size (first entry) (+ column offset) row))))))))))))
+  (it "shows the lamp and its post in the 60-column village"
+    (with-seeded-random-state (1)
+      (let ((world (make-world :scene :christmas :width 60 :height 18))
+            (screen (make-screen 60 18)))
+        (cl-asciiquarium::world-change-weather world :clear)
+        (christmas-test-at world 1650)
+        (draw-world screen world)
+        (loop for character across "[o]" for column from 11 do
+          (expect (cell-char (screen-cell screen column 5)) :to-be character))
+        (loop for row from 6 to 8 do
+          (expect (cell-char (screen-cell screen 12 row)) :to-be (code-char 124)))))))
+
+(defun christmas-storyboard-frames ()
+  (let* ((path (asdf:system-relative-pathname "cl-asciiquarium"
+                                               "t/data/scenes/christmas/story-80x24.txt"))
+         (text (uiop:read-file-string path))
+         (frames (uiop:split-string text :separator (string #\Page))))
+    (unless (= (length frames) 13) (error "Expected 12 storyboard frames and one narrow frame"))
+    (loop for frame in (subseq frames 0 12)
+          for lines = (remove-if (lambda (line) (zerop (length line)))
+                                 (uiop:split-string frame :separator '(#\Newline)))
+          collect (progn
+                    (unless (and (= (length lines) 24)
+                                 (every (lambda (line) (= (length line) 80)) lines))
+                      (error "Expected an 80 by 24 storyboard frame"))
+                    lines))))
+
+(defun christmas-storyboard-weather-cell-p (weather x y)
+  (and (< y 23) (not (eq weather :clear))
+       (or (and (eq weather :blizzard) (< y 2))
+           (zerop (mod (+ x (* (if (eq weather :blizzard) 5 4) y))
+                       (if (eq weather :blizzard) 6 11))))))
+
+(defun christmas-storyboard-screen (tick weather)
+  (with-seeded-random-state (1)
+    (let ((world (christmas-test-world)) (screen (make-screen 80 24)))
+      (cl-asciiquarium::world-change-weather world weather)
+      (setf (cl-asciiquarium::world-weather-at world) 10000)
+      (christmas-test-advance world tick)
+      (cl-asciiquarium::%drop-creature-kinds world '(:snow-sheet :snow-controller))
+      (draw-world screen world)
+      screen)))
+
+(defun christmas-storyboard-region-p (region frame x y)
+  (ecase region
+    (:lamps (or (and (= y 8) (or (<= 11 x 13) (<= 25 x 27)))
+                (and (<= 9 y 11) (member x '(12 26)))))
+    (:fence (and (= y 11) (<= 39 x 47)))
+    (:lake (and (<= 12 y 14) (< x 54)))
+    (:sun (and (< frame 4) (< y 3) (<= 71 x 75)))
+    (:tree (and (<= 2 y 11) (<= 53 x 63)))))
+
+(describe "christmas storyboard regression"
+  (it "preserves the match count for all twelve frames without weather and snow overlays"
+    (let ((frames (christmas-storyboard-frames))
+          (weathers '(:clear :clear :clear :snow :snow :snow :snow :clear :snow :blizzard :blizzard :snow))
+          (baselines '(1876 1868 1876 1699 1698 1693 1690 1864 1688 1427 1420 1693)))
+      (loop for lines in frames for weather in weathers for baseline in baselines
+            for frame from 0
+            for tick = (+ (* (floor frame 2) 550) (if (oddp frame) 275 0))
+            for screen = (christmas-storyboard-screen tick weather)
+            for matches = (loop for line in lines for y from 0
+                                sum (loop for x below 80
+                                          unless (christmas-storyboard-weather-cell-p weather x y)
+                                            count (char= (char line x)
+                                                         (cell-char (screen-cell screen x y)))))
+            do (unless (>= matches (- baseline 40))
+                 (error "Storyboard frame ~D: ~D matching cells; minimum ~D"
+                        (1+ frame) matches (- baseline 40))))))
+  (it "matches the lamps, fence, lake, sun and tree in each applicable frame"
+    (let ((frames (christmas-storyboard-frames))
+          (weathers '(:clear :clear :clear :snow :snow :snow :snow :clear :snow :blizzard :blizzard :snow)))
+      (loop for lines in frames for weather in weathers for frame from 0
+            for tick = (+ (* (floor frame 2) 550) (if (oddp frame) 275 0))
+            for screen = (christmas-storyboard-screen tick weather)
+            do (dolist (region '(:lamps :fence :lake :sun :tree))
+                 (let ((checked 0))
+                   (loop for line in lines for y from 0 do
+                     (loop for x below 80
+                           when (and (christmas-storyboard-region-p region frame x y)
+                                     (not (christmas-storyboard-weather-cell-p weather x y)))
+                             do (incf checked)
+                                (unless (char= (char line x) (cell-char (screen-cell screen x y)))
+                                  (error "Storyboard frame ~D ~A differs at ~D,~D"
+                                         (1+ frame) region x y))))
+                   (unless (or (plusp checked) (and (eq region :sun) (>= frame 4)))
+                     (error "Storyboard frame ~D has no cells for ~A" (1+ frame) region)))))))
+)

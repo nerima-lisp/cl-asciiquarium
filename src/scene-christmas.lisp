@@ -21,6 +21,13 @@
                 (if (and (> width 80) (>= source-y 12) (char= glyph #\Space)
                          (zerop (mod (+ (* 3 x) (* 11 y)) 4)))
                     #\. glyph)))))
+    (when (< width 80)
+      (let ((column (floor (* width 11) 60))
+            (row (floor (* height 5) 17)))
+        (loop for character across "[o]" for offset from 0
+              do (setf (aref grid row (+ column offset)) character))
+        (loop for offset from 1 to 3
+              do (setf (aref grid (+ row offset) (1+ column)) #\|))))
     (%grid-text grid)))
 
 (defun christmas-coordinate (world x y)
@@ -39,12 +46,12 @@
          (height (1- (world-height world)))
          (grid (make-array (list height width) :initial-element #\Space)))
     (dolist (object objects)
-      (destructuring-bind (x y text) object
+      (destructuring-bind (x y text &optional (dy 0)) object
         (multiple-value-bind (column row) (christmas-coordinate world x y)
           (loop for character across text for offset from 0
                 for target = (+ column offset)
                 when (< target width) do
-                  (setf (aref grid row target) character)))))
+                  (setf (aref grid (+ row dy) target) character)))))
     (%grid-text grid)))
 
 (defun christmas-tree-art ()
@@ -285,16 +292,16 @@
     (%add-world-creature world
       (make-creature :world world :kind :christmas-sky
                      :frames (list
-                              (christmas-sky-art world '((71 0 "\\ | /") (71 1 "- O -") (71 2 "/ | \\")))
-                              (christmas-sky-art world '((69 4 ".-''-.") (68 5 "(      )")))
+                              (christmas-sky-art world '((71 0 "\\ | /") (71 0 "- O -" 1) (71 0 "/ | \\" 2)))
+                              (christmas-sky-art world '((69 4 ".-''-.") (68 4 "(      )" 1)))
                               (christmas-sky-art world '((0 0 ".") (14 0 "*") (29 0 ".") (43 0 "*")
                                                          (72 0 ".-.") (8 1 "*") (23 1 ".")
-                                                         (37 1 "*") (71 1 "(  (") (2 2 "*")
+                                                         (37 1 "*") (71 0 "(  (" 1) (2 2 "*")
                                                          (17 2 ".") (31 2 "*") (47 2 ".")
-                                                         (72 2 "`-'") (11 3 ".") (25 3 "*")
+                                                         (72 0 "`-'" 2) (11 3 ".") (25 3 "*")
                                                          (40 3 ".") (5 4 ".") (19 4 "*")
                                                          (34 4 ".") (48 4 "*")))
-                              (christmas-sky-art world '((72 2 "`-'"))))
+                              (christmas-sky-art world '((72 0 "`-'" 2))))
                      :x 0 :y 0
                      :z 1 :policy :none :style (color-style :fg :theme (world-theme world)))))
   (%add-world-creature world (christmas-tree world))
