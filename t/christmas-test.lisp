@@ -335,6 +335,15 @@
       (expect (cl-asciiquarium::creature-frame-index sky) :to-be 2))))
 
 (describe "christmas sky and narrow village"
+  (it "creates and resizes worlds at small dimensions"
+    (with-seeded-random-state (1)
+      (dolist (size '((20 4) (59 4) (79 5) (2 2)))
+        (destructuring-bind (width height) size
+          (let ((small (make-world :scene :christmas :width width :height height))
+                (resized (christmas-test-world)))
+            (world-resize resized width height)
+            (expect (cl-asciiquarium::world-width small) :to-be width)
+            (expect (cl-asciiquarium::world-height resized) :to-be height))))))
   (it "keeps each sun, moon and cloud contiguous at supported sizes"
     (with-seeded-random-state (1)
       (dolist (size '((60 18) (200 50)))
@@ -405,6 +414,7 @@
     (:fence (and (= y 11) (<= 39 x 47)))
     (:lake (and (<= 12 y 14) (< x 54)))
     (:sun (and (< frame 4) (< y 3) (<= 71 x 75)))
+    (:houses (and (<= 8 y 9) (< x 39)))
     (:tree (and (<= 2 y 11) (<= 53 x 63)))))
 
 (describe "christmas storyboard regression"
@@ -424,13 +434,13 @@
             do (unless (>= matches (- baseline 40))
                  (error "Storyboard frame ~D: ~D matching cells; minimum ~D"
                         (1+ frame) matches (- baseline 40))))))
-  (it "matches the lamps, fence, lake, sun and tree in each applicable frame"
+  (it "matches the houses, lamps, fence, lake, sun and tree in each applicable frame"
     (let ((frames (christmas-storyboard-frames))
           (weathers '(:clear :clear :clear :snow :snow :snow :snow :clear :snow :blizzard :blizzard :snow)))
       (loop for lines in frames for weather in weathers for frame from 0
             for tick = (+ (* (floor frame 2) 550) (if (oddp frame) 275 0))
             for screen = (christmas-storyboard-screen tick weather)
-            do (dolist (region '(:lamps :fence :lake :sun :tree))
+            do (dolist (region '(:lamps :fence :lake :sun :tree :houses))
                  (let ((checked 0))
                    (loop for line in lines for y from 0 do
                      (loop for x below 80

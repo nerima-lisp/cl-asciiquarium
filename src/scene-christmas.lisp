@@ -25,9 +25,11 @@
       (let ((column (floor (* width 11) 60))
             (row (floor (* height 5) 17)))
         (loop for character across "[o]" for offset from 0
-              do (setf (aref grid row (+ column offset)) character))
+              do (when (and (< row height) (< (+ column offset) width))
+                   (setf (aref grid row (+ column offset)) character)))
         (loop for offset from 1 to 3
-              do (setf (aref grid (+ row offset) (1+ column)) #\|))))
+              do (when (and (< (+ row offset) height) (< (1+ column) width))
+                   (setf (aref grid (+ row offset) (1+ column)) #\|)))))
     (%grid-text grid)))
 
 (defun christmas-coordinate (world x y)
@@ -51,7 +53,8 @@
           (loop for character across text for offset from 0
                 for target = (+ column offset)
                 when (< target width) do
-                  (setf (aref grid (+ row dy) target) character)))))
+                  (when (< (+ row dy) height)
+                    (setf (aref grid (+ row dy) target) character))))))
     (%grid-text grid)))
 
 (defun christmas-tree-art ()
