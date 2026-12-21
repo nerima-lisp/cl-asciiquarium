@@ -36,4 +36,17 @@
                         (cl-asciiquarium::world-%creatures world))))
         (unless (and (= 1 (length creatures))
                      (zerop (cl-asciiquarium::creature-frame-index (first creatures))))
-          (error "Ambient resize or calm behavior failed"))))))
+          (error "Ambient resize or calm behavior failed")))))
+  (it "creates and removes creatures at their declared story scenes"
+    (let* ((declaration (cl-asciiquarium::make-ambient
+                         :kind :ambient-test :layer :far :path :one-way
+                         :period 260 :role :far :frames '("x") :scenes '(2)))
+           (cl-asciiquarium::*scene-ambient* (list (cons :winter (list declaration))))
+           (world (make-world :scene :winter)))
+      (flet ((present-p () (find :ambient-test (cl-asciiquarium::world-%creatures world)
+                                 :key #'cl-asciiquarium::creature-kind)))
+        (when (present-p) (error "Ambient appeared before its scene"))
+        (dotimes (tick 550) (world-advance world))
+        (unless (present-p) (error "Ambient missing in its scene"))
+        (dotimes (tick 550) (world-advance world))
+        (when (present-p) (error "Ambient remained after its scene"))))))

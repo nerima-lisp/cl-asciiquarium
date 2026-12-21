@@ -58,7 +58,8 @@
        world (make-creature :world world :kind (ambient-kind declaration)
                             :frames (ambient-frames declaration) :x x :y y
                             :z (ecase (ambient-layer declaration) (:far 1) (:middle 2) (:near 3))
-                            :policy :none :style (color-style (ambient-role declaration) :theme (world-theme world))
+                            :policy :none :style (let ((*scene-palette* (world-scene world)))
+                                                   (color-style (ambient-role declaration) :theme (world-theme world)))
                             :data (list :ambient declaration)))))))
 
 (defun advance-ambient (world)
