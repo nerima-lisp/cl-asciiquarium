@@ -22,4 +22,18 @@
            (cl-asciiquarium::*scene-ambient* (list (cons :winter (list large small))))
            (world (make-world :scene :winter :width 60 :height 18)))
       (unless (equal (cl-asciiquarium::ambient-declarations world) (list small))
-        (error "Small screen did not reduce declarations")))))
+        (error "Small screen did not reduce declarations"))))
+  (it "rebuilds registered creatures on resize and holds frames in calm mode"
+    (let* ((declaration (cl-asciiquarium::make-ambient
+                         :kind :ambient-test :layer :far :path :frames
+                         :period 2 :role :muted :frames '("x" "y") :small-p t))
+           (cl-asciiquarium::*scene-ambient* (list (cons :winter (list declaration))))
+           (world (make-world :scene :winter :width 80 :height 24 :calm-p t)))
+      (dotimes (tick 5) (world-advance world))
+      (cl-asciiquarium::world-resize world 60 18)
+      (let ((creatures (remove-if-not
+                        (lambda (creature) (eq (cl-asciiquarium::creature-kind creature) :ambient-test))
+                        (cl-asciiquarium::world-%creatures world))))
+        (unless (and (= 1 (length creatures))
+                     (zerop (cl-asciiquarium::creature-frame-index (first creatures))))
+          (error "Ambient resize or calm behavior failed"))))))

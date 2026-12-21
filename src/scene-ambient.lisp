@@ -47,21 +47,41 @@
         declarations)))
 
 (defun populate-ambient (world)
+  (%set-world-creatures world
+                        (remove-if (lambda (creature) (getf (creature-data creature) :ambient))
+                                   (world-%creatures world)))
   (dolist (declaration (ambient-declarations world))
+    (when (member (world-story-number world) (ambient-scenes declaration))
     (multiple-value-bind (x y) (ambient-position declaration (world-story-elapsed world)
                                                 (world-width world) (world-height world))
       (%add-world-creature
        world (make-creature :world world :kind (ambient-kind declaration)
                             :frames (ambient-frames declaration) :x x :y y
                             :z (ecase (ambient-layer declaration) (:far 1) (:middle 2) (:near 3))
-                            :policy :none :style (world-style world (ambient-role declaration))
-                            :data (list :ambient declaration))))))
+                            :policy :none :style (color-style (ambient-role declaration) :theme (world-theme world))
+                            :data (list :ambient declaration)))))))
 
 (defun advance-ambient (world)
+  (unless (assoc (world-scene world) *scene-ambient*)
+    (return-from advance-ambient nil))
+  (let ((declarations (ambient-declarations world)))
+    (when declarations
+      (let ((wanted (remove-if-not (lambda (ambient) (member (world-story-number world) (ambient-scenes ambient)))
+                                   declarations))
+            (current (remove-if-not (lambda (creature) (getf (creature-data creature) :ambient))
+                                    (world-%creatures world))))
+        (unless (and (= (length wanted) (length current))
+                     (every (lambda (ambient) (find ambient current :key (lambda (creature) (getf (creature-data creature) :ambient)))) wanted))
+          (populate-ambient world)))))
   (dolist (creature (world-%creatures world))
     (let ((ambient (getf (creature-data creature) :ambient)))
       (when ambient
         (multiple-value-bind (x y) (ambient-position ambient (world-story-elapsed world)
                                                     (world-width world) (world-height world))
           (setf (entity-x (creature-entity creature)) x
-                (entity-y (creature-entity creature)) y))))))
+                (entity-y (creature-entity creature)) y)
+          (unless (world-calm-p world)
+            (setf (creature-frame-index creature)
+                  (mod (floor (+ (world-story-elapsed world) (ambient-phase ambient))
+                              (ambient-period ambient))
+                       (length (ambient-frames ambient))))))))))

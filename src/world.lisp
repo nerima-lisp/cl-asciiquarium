@@ -321,7 +321,7 @@ creature, so an owner marked by any path takes its children with it."
      world (make-creature :world world :kind :scene-ground
                           :frames (list (make-string (world-width world) :initial-element #\_))
                           :style (world-style world :white) :z 0 :policy :none
-                          :x 0 :y (max 0 (- (world-height world) 2)) :dx 0 :dy 0))))
+                          :x 0 :y (max 0 (- (world-height world) 2)) :dx 0 :dy 0)) (populate-ambient world)))
   (defun world-story-elapsed (world)
     (- (world-tick world) (world-story-start world)))
   (defun world-story-number (world)

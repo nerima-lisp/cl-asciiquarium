@@ -151,7 +151,7 @@ spawns."
                      (+ tick (apply #'random-between (getf row :every)))))
     (when (zerop (mod tick +courting-interval-ticks+))
       (select-courting-fish world))))
-  (progn (advance-sky-events world) (unless (eq (world-scene world) :aquarium) (funcall (scene-definition-draw (scene-definition-for (world-scene world))) world)))
+  (progn (advance-sky-events world) (unless (eq (world-scene world) :aquarium) (funcall (scene-definition-draw (scene-definition-for (world-scene world))) world) (advance-ambient world) (maybe-spawn-scene-guest world)))
   world)
 
 (defun spawn-shark-now (world)
@@ -177,6 +177,16 @@ wander arbitrarily negative over a long disabled run."
   "Return :SHIP, :DUCK-LINE, :DOLPHIN, or :SEA-MONSTER with equal
 probability."
   (nth (random 4) '(:ship :duck-line :dolphin :sea-monster)))
+
+(defvar *scene-guest-spawners* nil)
+
+(defun maybe-spawn-scene-guest (world)
+  (let ((spawners (cdr (assoc (world-scene world) *scene-guest-spawners*))))
+    (when spawners
+      (decf (world-guest-cooldown world))
+      (when (<= (world-guest-cooldown world) 0)
+        (funcall (nth (random (length spawners)) spawners) world)
+        (setf (world-guest-cooldown world) (apply #'random-between +guest-cooldown-range+))))))
 
 (defun spawn-guest-now (world kind)
   "Create and push into WORLD the CREATURE(s) for guest KIND (:SHIP,
