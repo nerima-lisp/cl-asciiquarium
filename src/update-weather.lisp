@@ -30,6 +30,8 @@ per +STORM-SWAY-STEP-TICKS+ ticks.")
       (setf (world-weather world) weather
             (world-weather-at world) (+ (world-tick world)
                                         (apply #'random-between +weather-interval-range+)))
+      (when (eq (scene-definition-state (scene-definition-for (world-scene world))) :snow)
+        (reset-snow-clock world weather))
       (dolist (creature (world-%creatures world))
         (when (member (creature-kind creature) (cons :snow-sheet +weather-sheet-kinds+) :test #'eq)
           (setf (creature-removep creature) t)))
