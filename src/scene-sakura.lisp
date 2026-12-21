@@ -42,7 +42,7 @@
           (let ((x (floor (* column 80) width)))
             (cond ((= y 11)
                    (setf (aref grid row column) #\~ (aref mask row column) #\a))
-                  ((and (> y 11) (< y 19) (or (zerop (mod (+ x (* 3 y)) 8)) (and (< 32 x 70) (<= 14 y 18) (zerop (mod (+ x (* 3 y)) 3)))))
+                  ((and (> y 11) (< y 19) (or (zerop (mod (+ x (* 3 y)) 4)) (and (< 32 x 70) (<= 14 y 18) (zerop (mod (+ x (* 3 y)) 3)))))
                    (setf (aref grid row column) #\- (aref mask row column) #\a))
                   ((and (>= y 19) (zerop (mod (+ x (* 2 y)) 4)))
                    (setf (aref grid row column) #\' (aref mask row column) #\g)))))))

@@ -240,4 +240,40 @@ return the total UTF-8 bytes those frames write to the terminal."
             +benchmark-samples+
             +worst-case-frames+)))
 
-(benchmark-worst-case)
+(progn
+  (benchmark-worst-case)
+  (defun benchmark-seasonal-sample (scene weather seed)
+    (let* ((*random-state* (sb-ext:seed-random-state seed))
+           (world (cl-asciiquarium:make-world :scene scene :width 160 :height 48))
+           (renderer (cl-tty-kit:make-renderer 160 48))
+           (stream (make-broadcast-stream)))
+      (cl-asciiquarium::world-change-weather world weather)
+      (setf (cl-asciiquarium::world-weather-at world) 10000)
+      (dotimes (tick 2200) (cl-asciiquarium:world-advance world))
+      (when (eq scene :christmas)
+        (unless (and (= 3 (cl-asciiquarium::world-snow-level world))
+                     (= 5 (cl-asciiquarium::world-story-number world))
+                     (find :christmas-lights (cl-asciiquarium::world-%creatures world)
+                           :key #'cl-asciiquarium::creature-kind))
+          (error "Christmas benchmark conditions not met")))
+      (unwind-protect
+           (progn
+             (cl-asciiquarium:render-frame renderer world :stream stream)
+             (nth-value 0
+               (%measure-per-iteration 300
+                 (dotimes (frame 300)
+                   (cl-asciiquarium:world-advance world)
+                   (cl-asciiquarium:render-frame renderer world :stream stream)))))
+        (cl-asciiquarium:shutdown-renderer renderer))))
+  (let ((aquarium nil) (christmas nil))
+    (dotimes (sample 3)
+      (push (benchmark-seasonal-sample :aquarium :storm (+ 4242 sample)) aquarium)
+      (push (benchmark-seasonal-sample :christmas :blizzard (+ 4242 sample)) christmas))
+    (setf aquarium (nreverse aquarium) christmas (nreverse christmas))
+    (format t "~&Aquarium storm ms/frame: ~{~,6F~^, ~} median ~,6F~%"
+            aquarium (%median aquarium))
+    (format t "Christmas blizzard ms/frame: ~{~,6F~^, ~} median ~,6F~%"
+            christmas (%median christmas))
+    (format t "Christmas / aquarium median: ~,6F~%"
+            (/ (%median christmas) (%median aquarium)))))
+

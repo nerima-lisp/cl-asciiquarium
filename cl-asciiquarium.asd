@@ -128,6 +128,9 @@ repository. SBCL only."
   :serial t
   :components ((:file "package")
                (:file "helpers-world")
+               (:file "signature-test")
+               (:file "density-test")
+               (:file "ascii-substitution-test")
                (:file "scene-test")
                (:file "sakura-test")
                (:file "winter-test")
