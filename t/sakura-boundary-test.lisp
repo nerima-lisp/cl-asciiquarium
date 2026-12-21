@@ -12,5 +12,31 @@
               (expect (< before end) :to-be-truthy)
               (expect end :to-be (- width 10))
               (sakura-test-at world (+ 2750 496))
-              (expect (creature-x (sakura-test-kind world :petal-raft)) :to-be end))))))))
+              (expect (creature-x (sakura-test-kind world :petal-raft)) :to-be end)))))))
+  (it "draws the waterline at the scaled row on a small screen"
+    (let* ((world (make-world :scene :sakura :width 60 :height 18))
+           (screen (make-screen 60 18)))
+      (draw-world screen world)
+      (expect (> (loop for x below 60
+                       count (find (cell-char (screen-cell screen x 8)) "≈~"))
+                 40)
+              :to-be-truthy)))
+  (it "moves swallows during the day and hides them in a storm"
+    (let* ((world (make-world :scene :sakura :width 80 :height 24))
+           (swallows (sakura-test-kind world :sakura-swallows)))
+      (sakura-test-at world 100)
+      (expect (creature-x swallows) :to-be 19)
+      (setf (cl-asciiquarium::world-weather world) :storm)
+      (sakura-test-at world 100)
+      (expect (creature-x swallows) :to-be -10)))
+  (it "places the story koi at the tree during its leap"
+    (let ((world (make-world :scene :sakura :width 80 :height 24)))
+      (sakura-test-at world 1650)
+      (let ((koi (sakura-test-kind world :koi)))
+        (expect (< (creature-x koi) 0) :to-be-truthy)
+        (sakura-test-at world 1925)
+        (expect (creature-x koi) :to-be 43)
+        (expect (cl-asciiquarium::creature-y koi) :to-be 10)
+        (sakura-test-at world 2145)
+        (expect (>= (cl-asciiquarium::creature-y koi) 24) :to-be-truthy)))))
 
