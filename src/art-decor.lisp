@@ -429,8 +429,7 @@ badge and the swimming/paused state) is never dropped."
 (defun %join-status-groups (groups)
   "Flatten GROUPS into one segment list: two spaces after the badge, a dot
 between the groups that follow it."
-  (loop for (nil . segments) in groups
-        for index from 0
+  (loop for (nil . segments) in (remove-if-not (function cdr) groups) for index from 0
         append (append (cond ((= index 1) (list (cons "  " #\p)))
                              ((> index 1) (list (cons " · " #\m))))
                        segments)))

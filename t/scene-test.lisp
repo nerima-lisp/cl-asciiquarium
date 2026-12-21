@@ -1,7 +1,7 @@
 (in-package #:cl-asciiquarium/test)
 
 (progn
-  (describe "story clock" (it "starts at the first scene"
+  (progn (describe "story clock" (it "starts at the first scene"
     (expect (cl-asciiquarium::story-scene-number 0) :to-be 1))
   (it "advances each 550 ticks and wraps after 3300"
     (expect (loop for tick in (quote (549 550 1099 1100 1650 2200 2750 3299 3300))
@@ -21,6 +21,74 @@
             :to-equal (quote (:abyss :coral))))
   (it "starts in the daytime when the day cycle is enabled"
     (expect (cl-asciiquarium::scene-initial-theme :moonlight t) :to-be :coral)))
+(describe "scene input and display contracts"
+  (it "does not render an empty sakura status group at any requested width"
+    (dolist (width '(60 80 200))
+      (let* ((world (make-world :scene :sakura :width width :height 24))
+             (screen (make-screen width 24)))
+        (world-apply-key-events world (decode-input "p"))
+        (draw-world screen world)
+        (let* ((frame (cl-asciiquarium::screen-text screen))
+               (last-line (subseq frame (1+ (position #\Newline frame :from-end t)))))
+          (expect (search " ·  · " last-line) :to-be-falsy)
+          (expect (search "creatures" last-line) :to-be-truthy)
+          (expect (search "playing" last-line) :to-be-truthy)))))
+  (it "renders the expected help keys and labels for each scene"
+    (dolist (scene '(:aquarium :christmas :winter :sakura))
+      (let* ((world (make-world :scene scene :width 100 :height 40))
+             (entries (if (eq scene :aquarium)
+                          '(("q" . "quit") ("r" . "redraw") ("space" . "pause")
+                            ("+ / -" . "fish count") ("s" . "spawn shark") ("g" . "spawn guest")
+                            ("c" . "spawn school") ("a" . "ship and anchor") ("m" . "submarine")
+                            ("d" . "diver") ("f" . "spawn fisher") ("e" . "sprinkle food")
+                            ("t" . "cycle theme") ("w" . "next weather") ("n" . "next time of day")
+                            ("u" . "status bar") ("h" . "this help") ("z" . "fish dex")
+                            ("p" . "save snapshot") ("v" . "next scene"))
+                          '(("q" . "quit") ("r" . "redraw") ("space" . "pause") ("g" . "guest")
+                            ("t" . "next time") ("n" . "next time") ("w" . "next weather")
+                            ("u" . "status bar") ("h" . "this help") ("p" . "save snapshot")
+                            ("v" . "next scene")))))
+        (multiple-value-bind (art mask roles) (cl-asciiquarium::help-sprite world)
+          (declare (ignore roles))
+          (dolist (entry entries)
+            (expect (search (format nil "~5A   ~A" (car entry) (cdr entry)) art) :to-be-truthy))
+          (expect (count #\k mask)
+                  :to-be (loop for (key . nil) in entries
+                               sum (count-if-not (lambda (c) (char= c #\Space)) key)))))))
+  (it "leaves land scenes unchanged for unsupported keys and the placeholder guest"
+    (dolist (scene '(:christmas :winter :sakura))
+      (loop for key across "sezcamdf+=-_x bijkl oyg" unless (char= key #\Space)
+            do (let* ((world (make-world :scene scene :fish-count 0))
+                      (before (write-to-string world)))
+                 (world-apply-key-events world (decode-input (string key)))
+                 (expect (write-to-string world) :to-equal before)))))
+  (it "preserves switches, tick, weather position and deadline across scene changes"
+    (dolist (flag '(nil t))
+      (dolist (scene '(:aquarium :christmas :winter :sakura))
+        (dotimes (index 3)
+          (let* ((world (make-world :scene scene :fish-count 0 :calm-p flag
+                                    :daycycle-p flag :hud-visible-p flag))
+                 (order (cl-asciiquarium::scene-definition-weather
+                         (cl-asciiquarium::scene-definition-for scene))))
+            (setf (cl-asciiquarium::world-tick world) 123
+                  (cl-asciiquarium::world-paused-p world) flag
+                  (cl-asciiquarium::world-weather world) (nth index order)
+                  (cl-asciiquarium::world-weather-at world) 987)
+            (world-apply-key-events world (decode-input "v"))
+            (expect (list (cl-asciiquarium::world-tick world)
+                          (cl-asciiquarium::world-calm-p world)
+                          (cl-asciiquarium::world-daycycle-p world)
+                          (cl-asciiquarium::world-hud-visible-p world)
+                          (cl-asciiquarium::world-paused-p world)
+                          (cl-asciiquarium::world-weather-at world))
+                    :to-equal (list 123 flag flag flag flag 987))
+            (expect (cl-asciiquarium::world-weather world)
+                    :to-be (nth index (cl-asciiquarium::scene-definition-weather
+                                      (cl-asciiquarium::scene-definition-for
+                                       (cl-asciiquarium::world-scene world)))))
+            (expect (not (null (find :hud (cl-asciiquarium::world-%creatures world)
+                                     :key #'cl-asciiquarium::creature-kind)))
+                    :to-be flag))))))))
   (progn
   (defun scene-world-from-cli (arguments)
     (let* ((run-symbol 'cl-asciiquarium:run)
