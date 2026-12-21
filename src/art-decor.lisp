@@ -420,7 +420,7 @@ badge and the swimming/paused state) is never dropped."
                           (cons " · " #\m)
                           (cons (string-downcase (symbol-name (world-weather world))) #\n)))
             (cons 1 (list (cons (format nil "story ~D/6" (world-story-number world)) #\n)))
-            (cons 2 (list (cons (format nil "creatures ~D" (length (world-%creatures world))) #\n)))
+            (cons 2 (list (cons (format nil "creatures ~D" (count-if (lambda (creature) (and (not (creature-removep creature)) (member (creature-kind creature) (scene-definition-public-kinds (scene-definition-for (world-scene world)))))) (world-%creatures world))) #\n)))
             (cons 2 (when (member (world-scene world) '(:winter :christmas))
                       (list (cons (format nil "snow ~D/3" (world-snow-level world)) #\n))))
             (cons 0 (list (cons "●" (if (world-paused-p world) #\m #\l))
