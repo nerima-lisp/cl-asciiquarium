@@ -38,5 +38,16 @@
         (expect (creature-x koi) :to-be 43)
         (expect (cl-asciiquarium::creature-y koi) :to-be 10)
         (sakura-test-at world 2145)
-        (expect (>= (cl-asciiquarium::creature-y koi) 24) :to-be-truthy)))))
+        (expect (>= (cl-asciiquarium::creature-y koi) 24) :to-be-truthy))))
+  (it "adds reflections as the lanterns light"
+    (let* ((world (make-world :scene :sakura :width 80 :height 24))
+           (lantern (sakura-test-kind world :lantern)))
+      (sakura-test-at world 2200)
+      (let ((unlit (nth 13 (cl-asciiquarium::split-sprite-lines
+                            (cl-asciiquarium::creature-art lantern)))))
+        (expect (char unlit 28) :to-be #\Space))
+      (sakura-test-at world 2695)
+      (let ((lit (nth 13 (cl-asciiquarium::split-sprite-lines
+                          (cl-asciiquarium::creature-art lantern)))))
+        (expect (char lit 28) :to-be #\|)))))
 

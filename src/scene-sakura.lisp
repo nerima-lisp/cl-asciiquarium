@@ -77,7 +77,8 @@
           (width (world-width world)))
       (dotimes (column width)
         (let ((glyph (char line (floor (* column 80) width))))
-          (unless (char= glyph #\Space)
+          (unless (or (char= glyph #\Space)
+                      (and (< width 80) (find glyph "',\"")))
             (setf (aref grid row column) glyph
                   (aref mask row column) #\m)))))))
 
@@ -128,8 +129,13 @@
 (defun sakura-lantern-picture (world grid mask lit)
   (loop for x in '(28 34 40 61 67 73)
         for index from 0
-        do (sakura-put world grid mask x 9 "(=)" (if (< index lit) #\l #\m))
-           (sakura-put world grid mask (1+ x) 10 "|" #\w)))
+        for glowing = (< index lit)
+        do (sakura-put world grid mask x 9 "(=)" (if glowing #\l #\m))
+           (sakura-put world grid mask (1+ x) 10 "|" #\w)
+           (when glowing
+             (sakura-put world grid mask x 13 "|" #\a)
+             (when (member index '(0 5))
+               (sakura-put world grid mask x 15 ":" #\a)))))
 
 (defun sakura-moon-picture (world grid mask phase)
   (case phase
