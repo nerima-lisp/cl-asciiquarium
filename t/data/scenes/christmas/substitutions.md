@@ -16,3 +16,4 @@ The comparison uses the 12 80×24 storyboard frames at scene offsets 0 and 275. 
 - Restore the lamps, fence, lake, tree, moon, stars, and scene-four sleigh position from the storyboard. Keep the shared snow renderer and status bar unchanged.
 - Make the sledders follow the hill independently. The hat sled follows the storyboard through its midpoint and reaches the end by tick 495, as FR-007 requires.
 - Preserve the summoned sleigh's existing path. The story sleigh uses the storyboard crossing and releases presents at its position.
+- Use two houses below 80 columns, as in the 60-column storyboard. The three-house layout exceeded the 45% fill limit at 60×18 during snow.

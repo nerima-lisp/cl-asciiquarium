@@ -295,7 +295,8 @@
                      :z 1 :policy :none :style (color-style :fg :theme (world-theme world)))))
   (%add-world-creature world (christmas-tree world))
   (%add-world-creature world (christmas-lights world))
-  (dolist (x '(0 14 28)) (%add-world-creature world (christmas-house world x)))
+  (dolist (x (if (< (world-width world) 80) '(0 19) '(0 14 28)))
+    (%add-world-creature world (christmas-house world x)))
   (advance-christmas world))
 
 (defun christmas-guest (world)

@@ -320,4 +320,7 @@
           (world-apply-key-events world (decode-input "g"))
           (expect (christmas-test-kind world :sleigh) :to-be sleigh)
           (christmas-test-advance world 200)
-          (expect (christmas-test-count world :present) :to-be count))))))
+          (expect (christmas-test-count world :present) :to-be count)))))
+  (it "uses two houses on the 60-column storyboard and three at 80 columns"
+    (expect (christmas-test-count (make-world :scene :christmas :width 60 :height 18) :house) :to-be 2)
+    (expect (christmas-test-count (christmas-test-world) :house) :to-be 3)))
