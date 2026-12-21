@@ -132,6 +132,7 @@ repository. SBCL only."
                (:file "ambient-test")
                (:file "signature-test")
                (:file "density-test")
+               (:file "visibility-test")
                (:file "ascii-substitution-test")
                (:file "scene-test")
                (:file "sakura-test")
