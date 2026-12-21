@@ -532,7 +532,7 @@ bottom row. Called whenever something the bar shows changes, never per tick." (l
                    (world-%creatures world)
                    :key #'creature-kind)))
     (when hud
-      (multiple-value-bind (art mask role-styles) (hud-sprite world)
+      (multiple-value-bind (art mask role-styles) (funcall (scene-definition-status (scene-definition-for (world-scene world))) world)
         (%set-creature-frames hud (list art) :masks (list mask) :role-styles role-styles))
       (setf (entity-y (creature-entity hud)) (world-status-row world))))
   world))

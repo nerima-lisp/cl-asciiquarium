@@ -490,7 +490,7 @@ it leaves, unless the notification alone is wider than the screen." (let ((*scen
 
 (defun make-hud (world)
   "Create the status bar on WORLD's bottom row."
-  (multiple-value-bind (art mask role-styles) (hud-sprite world)
+  (multiple-value-bind (art mask role-styles) (funcall (scene-definition-status (scene-definition-for (world-scene world))) world)
     (make-creature :world world :kind :hud :frames (list art) :masks (list mask)
                    :role-styles role-styles :z 100 :policy :none
                    :x 0 :y (world-status-row world) :dx 0 :dy 0)))
@@ -589,5 +589,5 @@ world's current theme, keeping its position."
 (dolist (kind '(:waterline :ripple :ambient-current :sand :castle :seaweed
                 :coral :rock :starfish :vent :chest :sky))
   (register-creature-restyler kind #'restyle-decor))
-(register-creature-restyler :hud (restyle-panel #'hud-sprite))
+(register-creature-restyler :hud (restyle-panel (lambda (world) (funcall (scene-definition-status (scene-definition-for (world-scene world))) world))))
 (register-creature-restyler :help-overlay (restyle-panel #'help-sprite))
