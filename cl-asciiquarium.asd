@@ -88,7 +88,8 @@ repository. SBCL only."
                (:file "app-zukan")
                (:file "app-snapshot")
                (:file "app")
-               (:file "cli"))
+               (:file "cli")
+               (:file "scene-sakura"))
   ;; Delivers the `asciiquarium` executable via `(asdf:operate 'asdf:program-op
   ;; "cl-asciiquarium")` / `nix build`, both driven from these three keys --
   ;; see cl-weave.asd, which this follows, and flake.nix's `executable` block.
@@ -123,6 +124,7 @@ repository. SBCL only."
   :components ((:file "package")
                (:file "helpers-world")
                (:file "scene-test")
+               (:file "sakura-test")
                (:file "conditions-test")
                (:file "geometry-test")
                (:file "palette-test")

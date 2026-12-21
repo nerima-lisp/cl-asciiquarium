@@ -57,7 +57,7 @@
                                sum (count-if-not (lambda (c) (char= c #\Space)) key)))))))
   (it "leaves land scenes unchanged for unsupported keys and the placeholder guest"
     (dolist (scene '(:christmas :winter :sakura))
-      (loop for key across "sezcamdf+=-_x bijkl oyg" unless (char= key #\Space)
+      (loop for key across "sezcamdf+=-_x bijkl oyg" unless (or (char= key #\Space) (and (eq scene :sakura) (char= key #\g)))
             do (let* ((world (make-world :scene scene :fish-count 0))
                       (before (write-to-string world)))
                  (world-apply-key-events world (decode-input (string key)))
