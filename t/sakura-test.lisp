@@ -8,8 +8,38 @@
   (cl-asciiquarium::sakura-advance world)
   world)
 
-(defun sakura-test-kind (world kind)
-  (cl-asciiquarium::sakura-find world kind))
+(progn
+  (defun sakura-test-kind (world kind) (cl-asciiquarium::sakura-find world kind))
+  (defun sakura-story-frames ()
+    (let* ((path (asdf:system-relative-pathname "cl-asciiquarium" "t/data/scenes/sakura/story-80x24.txt"))
+           (text (uiop:read-file-string path :external-format :utf-8))
+           (parts (uiop:split-string text :separator (list #\Page))))
+      (unless (= (length parts) 13) (error "Expected 12 storyboard frames and one small frame"))
+      (loop for part in parts repeat 12
+            collect (uiop:split-string (string-trim '(#\Newline #\Return) part)
+                                       :separator (list #\Newline)))))
+  (defun sakura-story-cell (frame x y)
+    (let ((row (nth y frame)))
+      (if (< x (length row)) (char row x) #\Space)))
+  (defun sakura-story-screen (index)
+    (let* ((*random-state* (sb-ext:seed-random-state 1))
+           (world (make-world :scene :sakura :width 80 :height 24))
+           (screen (make-screen 80 24))
+           (weather (case index (5 :rain) (6 :storm) (otherwise :clear)))
+           (tick (+ (* (floor index 2) 550) (if (oddp index) 275 0))))
+      (cl-asciiquarium::world-change-weather world weather)
+      (setf (cl-asciiquarium::world-weather-at world) 10000)
+      (dotimes (step tick) (world-advance world))
+      (draw-world screen world)
+      screen))
+  (defun sakura-assert-region (frame screen index label y-start y-end x-start x-end)
+    (loop for y from y-start below y-end do
+      (loop for x from x-start below x-end
+            for expected = (sakura-story-cell frame x y)
+            for actual = (cell-char (screen-cell screen x y))
+            unless (char= expected actual)
+              do (error "Frame ~D ~A mismatch at (~D,~D): expected ~S got ~S"
+                        (1+ index) label x y expected actual)))))
 
 (describe "sakura story"
   (it "loads the reference storyboard"
@@ -90,7 +120,23 @@
            (screen (make-screen 80 24)))
       (draw-world screen world)
       (expect (every (lambda (character) (< (char-code character) 128))
-                     (cl-asciiquarium::screen-text screen)) :to-be-truthy))))
+                     (cl-asciiquarium::screen-text screen)) :to-be-truthy)))
+  (it "matches all storyboard keyframes and protected regions"
+    (let ((frames (sakura-story-frames))
+          (minimums '(1728 1575 1556 1566 1561 1520 1445 1551 1533 1526 1516 1515)))
+      (loop for frame in frames for minimum in minimums for index from 0 do
+        (unless (= (length frame) 24) (error "Frame ~D does not have 24 rows" (1+ index)))
+        (let* ((screen (sakura-story-screen index))
+               (matches (loop for y below 24 sum
+                          (if (and (member index '(5 6)) (< y 11))
+                              80
+                              (loop for x below 80
+                                    count (char= (sakura-story-cell frame x y)
+                                                 (cell-char (screen-cell screen x y))))))))
+          (unless (>= matches minimum)
+            (error "Frame ~D matches ~D cells, expected at least ~D" (1+ index) matches minimum))
+          (sakura-assert-region frame screen index "reeds" 16 20 0 13)
+          (sakura-assert-region frame screen index "reflection" 13 15 49 51))))))
 
 (describe "sakura integration"
   (it "advances a complete cycle without consuming random numbers for the story"

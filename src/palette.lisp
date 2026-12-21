@@ -163,6 +163,7 @@ the caller (cli.lisp) owns reading the environment."
   '((#\≈ . #\~) (#\◆ . #\*) (#\· . #\.) (#\● . #\*) (#\• . #\o)
     (#\° . #\o) (#\♥ . #\*) (#\▒ . #\#) (#\¦ . #\|) (#\│ . #\|)
     (#\─ . #\-) (#\╭ . #\+) (#\╮ . #\+) (#\╰ . #\+) (#\╯ . #\+)
+    (#\✿ . #\*)
     (#\✦ . #\*) (#\∘ . #\o))
   "One-column ASCII stand-ins for every non-ASCII symbol a sprite draws. Each
 replacement keeps the column count, so a mask stays aligned with its art.")
