@@ -278,12 +278,14 @@
           (baseline '(1830 1762 1706 1709 1647 1661 1701 1577 1187 1154 1541 1525)))
       (loop for reference in frames for minimum in baseline for frame from 0
             do (expect (>= (winter-storyboard-match-count reference (winter-storyboard-screen frame))
-                           (- minimum 40))
+                           (- minimum 5))
                        :to-be-truthy))))
   (it "matches the first frame lake and snowman focal regions"
     (let ((reference (first (winter-storyboard-frames)))
           (screen (winter-storyboard-screen 0)))
-      (dolist (region '((9 0 80) (10 0 80) (17 63 68) (18 62 68) (19 61 68) (20 62 69)))
+      (dolist (region '((0 40 45) (1 23 27) (2 22 27) (3 21 28)
+                        (4 4 13) (5 3 16) (7 8 12) (9 0 80) (10 0 80) (11 7 20)
+                        (17 63 68) (18 62 68) (19 61 68) (20 62 69)))
         (destructuring-bind (y start end) region
           (loop for x from start below end
                 do (expect (cl-tty-kit:cell-char (cl-tty-kit:screen-cell screen x y))
@@ -295,4 +297,22 @@
                (destructuring-bind (y start end) region
                  (loop for x from start below end
                        do (expect (cl-tty-kit:cell-char (cl-tty-kit:screen-cell screen x y))
-                                  :to-be (char (nth y reference) x))))))))
+                                  :to-be (char (nth y reference) x)))))))
+  (it "uses the night roles for the hole fish and cabin window"
+    (let ((cl-asciiquarium::*color-mode* :truecolor))
+      (dolist (frame '(9 10))
+        (let ((screen (winter-storyboard-screen frame)))
+          (expect (find (cell-char (screen-cell screen 58 12)) "°<") :to-be-truthy)
+          (expect (member (style-fg 50 58 87) (cl-tty-kit:cell-style (screen-cell screen 58 12)) :test #'equal)
+                  :to-be-truthy)
+          (expect (cell-char (screen-cell screen 9 7)) :to-be #\[)
+          (expect (member (style-fg 232 217 168) (cl-tty-kit:cell-style (screen-cell screen 9 7)) :test #'equal)
+                  :to-be-truthy)))))
+  (it "creates and resizes winter at small supported sizes"
+    (dolist (size '((20 4) (59 4) (79 5)))
+      (destructuring-bind (width height) size
+        (let ((world (make-world :scene :winter :width width :height height)))
+          (expect (list (world-width world) (world-height world)) :to-equal size)
+          (world-resize world 80 24)
+          (world-resize world width height)
+          (expect (list (world-width world) (world-height world)) :to-equal size))))))

@@ -5,9 +5,10 @@
 (defun winter-style (world kind)
   (let ((*scene-palette* :winter))
     (color-style (case kind
-                   (:winter-landscape :muted)
+                   ((:winter-landscape :winter-skater-a :winter-skater-b :winter-crow-a :winter-crow-b) :muted)
                    (:frozen-lake :ice)
-                   ((:fisher :winter-hole-fish) :focal)
+                   (:fisher :focal)
+                   (:winter-hole-fish (if (>= (world-story-number world) 5) :snowdim :focal))
                    (:winter-ice-fish :snowdim)
                    ((:cabin :fox :winter-moon) :ember)
                    (:winter-aurora :aurora)
@@ -46,12 +47,21 @@
                                (format nil " o /~%/|/|~%_/\\_<>") )
                  :x x :y y :z 2 :policy :none :style (winter-style world :fisher)))
 (defun winter-cabin (world x y)
-  (make-creature :world world :kind :cabin
-                 :frames (list (format nil "  _||_______~% /\\         \\~%/__\\_________\\~% |[]|  []  |")
+  (let* ((frames (list (format nil "  _||_______~% /\\         \\~%/__\\_________\\~% |[]|  []  |")
                                (format nil "   ~~~~         ~%  _||_______~% /\\         \\~%/__\\_________\\~% |[]|  []  |")
                                (format nil "   *          ~%  _||_______~% /\\         \\~%/__\\_________\\~% |[*]| [*] |")
-                               (format nil "       ~~      ~%  _||_______~% /\\         \\~%/__\\_________\\~% |[]|  []  |"))
-                 :x x :y y :z 1 :policy :none :style (winter-style world :cabin)))
+                               (format nil "       ~~      ~%  _||_______~% /\\         \\~%/__\\_________\\~% |[]|  []  |")))
+         (masks (mapcar (lambda (art)
+                          (let ((last-line (position #\Newline art :from-end t)))
+                            (map 'string (lambda (ch index)
+                                           (cond ((char= ch #\Newline) #\Newline)
+                                                 ((and (> index last-line) (find ch "[]*")) #\w)
+                                                 (t #\Space)))
+                                 art (loop for i below (length art) collect i))))
+                        frames)))
+    (make-creature :world world :kind :cabin :frames frames :masks masks
+                   :role-styles (list (cons #\w (winter-style world (if (>= (world-story-number world) 5) :fisher :cabin))))
+                   :x x :y y :z 1 :policy :none :style (winter-style world :cabin))))
 (defun populate-winter-background (world)
   (%drop-creature-kinds world '(:frozen-lake :fisher :snowman :fox :hare :cabin :winter-landscape :winter-sky :winter-tracks :winter-hole-cover :winter-skater-a :winter-skater-b :winter-crow-a :winter-crow-b :winter-hole-fish :winter-ice-fish :winter-moon :winter-aurora :winter-clouds))
   (populate-snow-background world)
@@ -95,6 +105,11 @@
     (let ((creature (find kind (world-%creatures world) :key #'creature-kind)))
       (unless (= frame (creature-frame-index creature))
         (setf (creature-frame-index creature) frame)
+        (when (eq kind :cabin)
+          (%set-creature-colors creature :style (winter-style world :cabin)
+                                :role-styles (list (cons #\w (winter-style world (if (>= (world-story-number world) 5) :fisher :cabin)))))
+          (let ((fish (find :winter-hole-fish (world-%creatures world) :key #'creature-kind)))
+            (%set-creature-colors fish :style (winter-style world :winter-hole-fish))))
         (incf (world-render-change-count world)))))
 
   (defun winter-update-sky (world)
@@ -182,7 +197,11 @@
       (scene-definition-status (scene-definition-for :winter)) 'winter-status
       (scene-definition-guest (scene-definition-for :winter)) 'winter-guest)
 
-(dolist (kind (quote (:winter-landscape :frozen-lake :cabin :snowman :fox :hare :winter-sky :winter-guest :winter-tracks :winter-hole-cover :winter-skater-a :winter-skater-b :winter-crow-a :winter-crow-b :winter-hole-fish :winter-ice-fish :winter-moon :winter-aurora :winter-clouds))) (register-creature-restyler kind (lambda (world creature) (%set-creature-colors creature :style (if (eq (world-scene world) :winter) (winter-style world (creature-kind creature)) (world-style world :white))))))
+(dolist (kind (quote (:winter-landscape :frozen-lake :snowman :fox :hare :winter-sky :winter-guest :winter-tracks :winter-hole-cover :winter-skater-a :winter-skater-b :winter-crow-a :winter-crow-b :winter-hole-fish :winter-ice-fish :winter-moon :winter-aurora :winter-clouds))) (register-creature-restyler kind (lambda (world creature) (%set-creature-colors creature :style (if (eq (world-scene world) :winter) (winter-style world (creature-kind creature)) (world-style world :white))))))
+
+(register-creature-restyler :cabin (lambda (world creature)
+  (%set-creature-colors creature :style (winter-style world :cabin)
+                        :role-styles (list (cons #\w (winter-style world (if (>= (world-story-number world) 5) :fisher :cabin)))))))
 
 (register-creature-restyler
  :fisher (lambda (world creature)
