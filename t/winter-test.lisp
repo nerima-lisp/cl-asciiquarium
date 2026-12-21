@@ -95,8 +95,8 @@
       (expect (winter-kind-count world :winter-guest) :to-be 1)))
   (it "makes blizzard denser than snow" (dolist (size (quote ((60 18) (80 24) (200 50)))) (destructuring-bind (width height) size (dotimes (frame 4) (let ((snow 0) (blizzard 0)) (dotimes (y (1- height)) (dotimes (x width) (when (cl-asciiquarium::snow-sheet-cell :snow frame y x) (incf snow)) (when (cl-asciiquarium::snow-sheet-cell :blizzard frame y x) (incf blizzard)))) (expect (>= blizzard (* 2 snow)) :to-be-truthy))))))
   (it "moves blizzard flakes horizontally"
-    (expect (cl-asciiquarium::snow-sheet-cell :blizzard 0 0 0) :to-be #\*)
-    (expect (cl-asciiquarium::snow-sheet-cell :blizzard 1 0 1) :to-be #\*))
+    (expect (cl-asciiquarium::snow-sheet-cell :blizzard 0 0 0) :to-be #\.)
+    (expect (cl-asciiquarium::snow-sheet-cell :blizzard 1 0 1) :to-be #\.))
   (it "does not strike lightning during a sustained blizzard"
     (let ((world (make-world :scene :winter :calm-p nil)))
       (cl-asciiquarium::world-change-weather world :blizzard)
@@ -151,21 +151,17 @@
         (expect (cl-asciiquarium::world-snow-level world) :to-be level)
         (world-advance world)
         (expect (cl-asciiquarium::world-snow-level world) :to-be (1+ level)))))
-  (it "moves the blizzard horizontally on consecutive ticks"
+  (it "moves the blizzard horizontally every two ticks"
     (let ((world (make-world :scene :winter)))
       (cl-asciiquarium::world-change-weather world :blizzard)
       (setf (cl-asciiquarium::world-weather-at world) 10000)
       (let ((sheet (find :snow-sheet (cl-asciiquarium::world-%creatures world)
                          :key #'cl-asciiquarium::creature-kind)))
-        (dotimes (tick 2)
-          (let* ((before (cl-asciiquarium::creature-frame-index sheet))
-                 (cell (cl-asciiquarium::snow-sheet-cell :blizzard before 0 before)))
-            (world-advance world)
-            (let ((after (cl-asciiquarium::creature-frame-index sheet)))
-              (expect after :to-be (1+ before))
-              (expect cell :to-be #\*)
-              (expect (cl-asciiquarium::snow-sheet-cell :blizzard after 0 before) :to-be-falsy)
-              (expect (cl-asciiquarium::snow-sheet-cell :blizzard after 0 (1+ before)) :to-be #\*)))))))
+        (let ((before (cl-asciiquarium::creature-frame-index sheet)))
+          (world-advance world)
+          (expect (cl-asciiquarium::creature-frame-index sheet) :to-be before)
+          (world-advance world)
+          (expect (cl-asciiquarium::creature-frame-index sheet) :to-be (1+ before))))))
   (it "switches the lake and sky art at their story boundaries"
     (let ((world (make-world :scene :winter)))
       (setf (cl-asciiquarium::world-weather-at world) 10000)

@@ -265,17 +265,21 @@ return the total UTF-8 bytes those frames write to the terminal."
                    (cl-asciiquarium:world-advance world)
                    (cl-asciiquarium:render-frame renderer world :stream stream)))))
         (cl-asciiquarium:shutdown-renderer renderer))))
-  (let ((aquarium nil) (christmas nil))
-    (dotimes (sample 3)
-      (push (benchmark-seasonal-sample :aquarium :storm (+ 4242 sample)) aquarium)
-      (push (benchmark-seasonal-sample :christmas :blizzard (+ 4242 sample)) christmas))
-    (setf aquarium (nreverse aquarium) christmas (nreverse christmas))
-    (format t "~&Aquarium storm ms/frame: ~{~,6F~^, ~} median ~,6F~%"
-            aquarium (%median aquarium))
-    (format t "Christmas blizzard ms/frame: ~{~,6F~^, ~} median ~,6F~%"
-            christmas (%median christmas))
-    (format t "Christmas / aquarium median: ~,6F~%"
-            (/ (%median christmas) (%median aquarium)))))
+  (let ((snow-ratios nil) (blizzard-ratios nil))
+    (dotimes (sample 5)
+      (let* ((seed (+ 4242 sample))
+             (aquarium (benchmark-seasonal-sample :aquarium :storm seed))
+             (snow (benchmark-seasonal-sample :christmas :snow seed))
+             (aquarium-again (benchmark-seasonal-sample :aquarium :storm seed))
+             (blizzard (benchmark-seasonal-sample :christmas :blizzard seed)))
+        (push (/ snow aquarium) snow-ratios)
+        (push (/ blizzard aquarium-again) blizzard-ratios)))
+    (format t "~&Christmas snow / aquarium storm: ~{~,6F~^, ~}; median ~,6F~%"
+            snow-ratios (%median snow-ratios))
+    (format t "Christmas blizzard / aquarium storm: ~{~,6F~^, ~}; median ~,6F~%"
+            blizzard-ratios (%median blizzard-ratios))
+    (unless (and (<= (%median snow-ratios) 1.2) (<= (%median blizzard-ratios) 1.2))
+      (error "Seasonal rendering exceeds the 1.2x budget"))))
 
 
 

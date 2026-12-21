@@ -130,6 +130,7 @@ repository. SBCL only."
                (:file "helpers-world")
                (:file "signature-test")
                (:file "density-test")
+               (:file "visibility-test")
                (:file "ascii-substitution-test")
                (:file "scene-test")
                (:file "sakura-test")

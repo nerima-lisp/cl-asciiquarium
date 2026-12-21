@@ -61,7 +61,7 @@
   (format nil "     ✦~%    /o\\~%   /_o_\\~%   /^ o\\~%  /^o^ ^\\~% /o__o__o\\~%  /^ o ^\\~% /^o^ ^ o\\~%/_o__o__o_\\~%    [_]"))
 
 (defun christmas-tree (world)
-  (christmas-actor world :xmas-tree (christmas-tree-art) 53 2 :z 1 :role :tree))
+  (christmas-actor world :xmas-tree (christmas-tree-art) 53 2 :z 2 :role :tree))
 
 (defun christmas-lights (world)
   (multiple-value-bind (x y) (christmas-coordinate world 53 2)
@@ -75,7 +75,7 @@
                      :frames (list art art) :masks masks
                      :role-styles (%resolve-roles (world-theme world) '((#\a :red) (#\b :gold)))
                      :data (list :roles '((#\a :red) (#\b :gold)))
-                     :x x :y y :z 2 :policy :none
+                     :x x :y y :z 3 :policy :none
                      :frame-period (blink-frame-period world 25)))))
 
 (defun christmas-house (world x)
