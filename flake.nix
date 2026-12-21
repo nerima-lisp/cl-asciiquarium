@@ -120,6 +120,7 @@
       asd = ./cl-asciiquarium.asd;
 
       root = ./.;
+      sourceInclude = [ ./t/data/scenes ];
 
       meta = {
         description = "An original ASCII-art aquarium screensaver for the terminal.";
