@@ -34,14 +34,27 @@
                      :x column :y row :z z :dx dx :ttl ttl :data data
                      :policy :none :style (color-style role :theme (world-theme world))))))
 
+(defun christmas-sky-art (world objects)
+  (let* ((width (world-width world))
+         (height (1- (world-height world)))
+         (grid (make-array (list height width) :initial-element #\Space)))
+    (dolist (object objects)
+      (destructuring-bind (x y text) object
+        (multiple-value-bind (column row) (christmas-coordinate world x y)
+          (loop for character across text for offset from 0
+                for target = (+ column offset)
+                when (< target width) do
+                  (setf (aref grid row target) character)))))
+    (%grid-text grid)))
+
 (defun christmas-tree-art ()
-  (format nil "   *~%  /o\\~% /_o_\\~% /^ o\\~%/^o^ ^\\~%/o__o__o\\~% /^ o ^\\~% /^o^ ^ o\\~%/_o__o__o_\\~%    [_]"))
+  (format nil "     ✦~%    /o\\~%   /_o_\\~%   /^ o\\~%  /^o^ ^\\~% /o__o__o\\~%  /^ o ^\\~% /^o^ ^ o\\~%/_o__o__o_\\~%    [_]"))
 
 (defun christmas-tree (world)
-  (christmas-actor world :xmas-tree (christmas-tree-art) 54 2 :z 1 :role :tree))
+  (christmas-actor world :xmas-tree (christmas-tree-art) 53 2 :z 1 :role :tree))
 
 (defun christmas-lights (world)
-  (multiple-value-bind (x y) (christmas-coordinate world 54 2)
+  (multiple-value-bind (x y) (christmas-coordinate world 53 2)
     (let* ((*scene-palette* :christmas)
            (art (map 'string (lambda (character)
                                (if (or (char= character #\o) (char= character #\Newline))
@@ -62,12 +75,12 @@
                      :frames (list (format nil " .~~~~~~~~~~~~~~.~%/o_o_o_o_o\\~% |[] @ []|~% |__|#|__|")
                                    (format nil " .~~~~~~~~~~~~~~.~%/o_o_o_o_o\\~% |[*]@[*]|~% |__|#|__|"))
                      :x column :y row :z 1 :policy :none
-                     :data (list :house-index (floor x 13))
+                     :data (list :house-index (floor x 14))
                      :style (color-style :window :theme (world-theme world))))))
 
 (defun christmas-sleigh (world guest)
   (let ((sleigh (christmas-actor world :sleigh
-                   (format nil " _#.[+]     Y      Y~%\\_(o)__/~~~~~~==o>~~~~~~==o>")
+                   (format nil "  _#.[+]     Y      Y~%\\_(o)__/~~~~~~==o>~~~~~~==o>")
                    0 0 :z 3 :ttl (and guest 495)
                    :data (list :guest guest :start-tick (world-tick world)) :role :red)))
     (setf (entity-x (creature-entity sleigh)) -12)
@@ -95,16 +108,16 @@
 (defun christmas-present-release (world index)
   (let* ((width (world-width world))
          (column (floor (* width (+ 52 (* index 10))) 80)))
-    (ceiling (* (+ column 10) 495) (+ width 24))))
+    (ceiling (* (+ column (floor (* 12 width) 80) -2) 320) width)))
 
 (defun christmas-child (world kind)
   (multiple-value-bind (x y) (christmas-coordinate world 45 12)
     (let ((*scene-palette* :christmas))
       (make-creature :world world :kind kind
                      :frames (if (eq kind :hat-child)
-                                 (list (format nil " _#.~% (o>~%\\=====")
+                                 (list (format nil "  _#.~%  <o)~%\\=====")
                                        (format nil " _#.~% (o>~% / \\"))
-                                 (list (format nil " .-.~% (o>~%\\=====")
+                                 (list (format nil "  .-.~%  <o)~%\\=====")
                                        (format nil " .-.~% (o>~% / \\")))
                      :x x :y y :z 3 :policy :none
                      :style (color-style (if (eq kind :hat-child) :red :muted)
@@ -159,7 +172,10 @@
       (let* ((progress (if (getf (creature-data guest) :guest)
                            (min 495 (- (world-tick world) (getf (creature-data guest) :start-tick)))
                            phase))
-             (x (- (floor (* progress (+ width 24)) 495) 12)))
+             (x (if (getf (creature-data guest) :guest)
+                    (- (floor (* progress (+ width 24)) 495) 12)
+                    (min (+ width 12)
+                         (- (floor (* progress width) 320) (floor (* 12 width) 80))))))
         (when (christmas-position guest x 0)
           (incf (world-render-change-count world)))))
     (dolist (kind '(:hat-child :christmas-child))
@@ -174,7 +190,7 @@
                           ((< phase 400) (floor (* width build) 80))
                           (t (christmas-motion-coordinate width build -16 (- phase 400) 95))))
                  (y (if (= scene 1)
-                        (floor (* (1- height) (+ (* 12 (- 495 phase)) (* 18 phase))) (* 23 495))
+                        (round (* (1- height) (+ (* 11 (- 495 phase)) (* 18 phase))) (* 23 495))
                         (floor (* (1- height) 16) 23)))
                  (frame (if (= scene 1) 0 1)))
             (when (or (christmas-position child x y)
@@ -207,7 +223,7 @@
             (incf (world-render-change-count world))))))
     (when lights
       (setf (entity-x (creature-entity lights))
-            (if (>= scene 3) (floor (* 54 width) 80) (- width))))
+            (if (>= scene 3) (floor (* 53 width) 80) (- width))))
     (let* ((target (cond ((< scene 4) 0)
                          ((= scene 4) (loop for index below 2
                                            count (>= phase (christmas-present-release world index))))
@@ -219,7 +235,7 @@
         (when (eq (creature-kind present) :present)
           (let* ((index (getf (creature-data present) :present-index))
                  (release (christmas-present-release world index))
-                 (row (if (= scene 4) (min 11 (1+ (floor (- phase release) 8))) 11))
+                 (row (if (= scene 4) (min 11 (1+ (floor (- phase release) 10))) 11))
                  (x (floor (* width (+ 52 (* index 10))) 80))
                  (y (floor (* (1- height) row) 23)))
             (when (christmas-position present x y)
@@ -253,14 +269,21 @@
   (let ((*scene-palette* :christmas))
     (%add-world-creature world
       (make-creature :world world :kind :christmas-sky
-                     :frames (list (format nil "\\ | /~%- O -~%/ | \\")
-                                   (format nil ".-''-.~%(      )")
-                                   (format nil "*     .~%   *~%.     *"))
-                     :x (floor (* 70 (world-width world)) 80) :y 0
+                     :frames (list
+                              (christmas-sky-art world '((71 0 "\\ | /") (71 1 "- O -") (71 2 "/ | \\")))
+                              (christmas-sky-art world '((69 4 ".-''-.") (68 5 "(      )")))
+                              (christmas-sky-art world '((0 0 ".") (14 0 "*") (29 0 ".") (43 0 "*")
+                                                         (72 0 ".-.") (8 1 "*") (23 1 ".")
+                                                         (37 1 "*") (71 1 "(  (") (2 2 "*")
+                                                         (17 2 ".") (31 2 "*") (47 2 ".")
+                                                         (72 2 "`-'") (11 3 ".") (25 3 "*")
+                                                         (40 3 ".") (5 4 ".") (19 4 "*")
+                                                         (34 4 ".") (48 4 "*"))))
+                     :x 0 :y 0
                      :z 1 :policy :none :style (color-style :fg :theme (world-theme world)))))
   (%add-world-creature world (christmas-tree world))
   (%add-world-creature world (christmas-lights world))
-  (dolist (x '(0 13 26)) (%add-world-creature world (christmas-house world x)))
+  (dolist (x '(0 14 28)) (%add-world-creature world (christmas-house world x)))
   (advance-christmas world))
 
 (defun christmas-guest (world)

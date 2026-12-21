@@ -257,7 +257,14 @@
               (expect (<= before at-end) :to-be-truthy)
               (expect at-end :to-be (+ width 12))
               (christmas-test-at world (+ 1650 496))
-              (expect (cl-asciiquarium::creature-x (christmas-test-kind world :sleigh)) :to-be at-end))))))))
+              (expect (cl-asciiquarium::creature-x (christmas-test-kind world :sleigh)) :to-be at-end)))))))
+  (it "matches the storyboard crossing and first drop at the fourth scene midpoint"
+    (let ((world (christmas-test-world)))
+      (christmas-test-at world 1925)
+      (expect (cl-asciiquarium::creature-x (christmas-test-kind world :sleigh)) :to-be 56)
+      (let ((present (christmas-test-kind world :present)))
+        (expect (cl-asciiquarium::creature-x present) :to-be 52)
+        (expect (cl-asciiquarium::creature-y present) :to-be 3)))))
 
 (describe "christmas present motion"
   (it "releases two presents beside the sleigh and lands them by tick 495"
@@ -292,7 +299,7 @@
   (it "shows tree lights exactly from scene three through the cycle end"
     (let* ((world (christmas-test-world :daycycle-p nil))
            (lights (christmas-test-kind world :christmas-lights)))
-      (dolist (case '((1099 -80) (1100 54) (3299 54) (3300 -80)))
+      (dolist (case '((1099 -80) (1100 53) (3299 53) (3300 -80)))
         (christmas-test-at world (first case))
         (expect (cl-asciiquarium::creature-x lights) :to-be (second case)))))
   (it "does not change landed presents when a sleigh is summoned at night"
