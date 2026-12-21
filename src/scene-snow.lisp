@@ -62,7 +62,8 @@
       (%make-cached-decor
        world :snow-sheet (list :snow-sheet weather (world-width world) (world-height world) (world-calm-p world))
        (lambda () (snow-weather-frames world weather))
-       +snow-sheet-roles+ :z 1 :frame-period (* (if (world-calm-p world) 2 1)
+       (if (eq (world-scene world) :winter) '((#\s :snowdim)) +snow-sheet-roles+)
+       :z 1 :frame-period (* (if (world-calm-p world) 2 1)
                                                 (if (eq weather :snow) 3 2))))))
 
 (register-creature-restyler :snow-sheet #'restyle-decor)
