@@ -99,9 +99,9 @@
     (winter-frame world :fisher (case scene (3 (if (< phase 275) 1 2)) ((2 4) 1) (otherwise 0)))
     (winter-frame world :cabin (cond ((= scene 6) 2) ((= scene 5) (if (evenp (floor phase 50)) 1 3)) (t 0)))
     (winter-position world :fisher (case scene (1 (+ 5 travel)) (5 (if (= phase 495) (- width) (- fisher-target travel))) (6 (- width)) (otherwise fisher-target)) (if (= scene 5) (- (floor height 2) 3 (floor (* 3 phase) 495)) (- (floor height 2) 3)))
-    (winter-position world :hare (if (= scene 2) (floor (* (- width 4) phase) 495) (- width)) shore)
+    (winter-position world :hare (if (= scene 2) (if (= phase 495) width (floor (* (- width 4) phase) 495)) (- width)) shore)
     (winter-frame world :winter-tracks (if (= scene 4) (floor (* phase 7) 495) 0))
-    (winter-position world :fox (if (= scene 4) (- width 9 (floor (* (- width 9) phase) 495)) (- width)) shore))
+    (winter-position world :fox (if (= scene 4) (if (= phase 495) (- width) (- width 9 (floor (* (- width 9) phase) 495))) (- width)) shore))
   world)
 
 (defun winter-status (world) (hud-sprite world))
