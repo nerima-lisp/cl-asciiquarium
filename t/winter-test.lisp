@@ -75,6 +75,16 @@
       (let ((fox (find :fox (cl-asciiquarium::world-%creatures world)
                        :key #'cl-asciiquarium::creature-kind)))
         (expect (<= 0 (cl-asciiquarium::creature-x fox) 79) :to-be-truthy))))
+  (it "shows the catch during the third scene" (let ((world (make-world :scene :winter))) (setf (cl-asciiquarium::world-weather-at world) 10000) (advance-winter-ticks world 1200) (let ((fisher (find :fisher (cl-asciiquarium::world-%creatures world) :key (function cl-asciiquarium::creature-kind)))) (expect (search "<>" (creature-art fisher)) :to-be-falsy) (advance-winter-ticks world 175) (expect (search "<>" (creature-art fisher)) :to-be-truthy))))
+  (it "leaves tracks and picks up a fish in the fourth scene" (let ((world (make-world :scene :winter))) (setf (cl-asciiquarium::world-weather-at world) 10000) (advance-winter-ticks world 1750) (let* ((fox (find :fox (cl-asciiquarium::world-%creatures world) :key (function cl-asciiquarium::creature-kind))) (tracks (find :winter-tracks (cl-asciiquarium::world-%creatures world) :key (function cl-asciiquarium::creature-kind))) (earlier (creature-art tracks))) (expect (search "< >" (creature-art fox)) :to-be-falsy) (advance-winter-ticks world 175) (expect (search "< >" (creature-art fox)) :to-be-truthy) (expect (> (count #\. (creature-art tracks)) (count #\. earlier)) :to-be-truthy) (dotimes (x (length earlier)) (when (char= (char earlier x) #\.) (expect (char= (char (creature-art tracks) x) #\.) :to-be-truthy))))))
+  (it "animates the chimney smoke in the fifth scene"
+    (let ((world (make-world :scene :winter)))
+      (setf (cl-asciiquarium::world-weather-at world) 10000)
+      (advance-winter-ticks world 2201)
+      (let* ((cabin (find :cabin (cl-asciiquarium::world-%creatures world) :key #'cl-asciiquarium::creature-kind))
+             (before (creature-art cabin)))
+        (advance-winter-ticks world 50)
+        (expect (equal before (creature-art cabin)) :to-be-falsy))))
   (it "spawns a guest on request"
     (let ((world (make-world :scene :winter)))
       (world-apply-key-events world (decode-input "g"))
@@ -83,13 +93,7 @@
     (let ((world (make-world :scene :winter)))
       (world-apply-key-events world (decode-input (make-string 20 :initial-element #\g)))
       (expect (winter-kind-count world :winter-guest) :to-be 1)))
-  (it "makes blizzard denser than snow"
-    (let ((snow 0) (blizzard 0))
-      (dotimes (y 23)
-        (dotimes (x 80)
-          (when (cl-asciiquarium::snow-sheet-cell :snow 0 y x) (incf snow))
-          (when (cl-asciiquarium::snow-sheet-cell :blizzard 0 y x) (incf blizzard))))
-      (expect (>= blizzard (* 2 snow)) :to-be-truthy)))
+  (it "makes blizzard denser than snow" (dolist (size (quote ((60 18) (80 24) (200 50)))) (destructuring-bind (width height) size (dotimes (frame 4) (let ((snow 0) (blizzard 0)) (dotimes (y (1- height)) (dotimes (x width) (when (cl-asciiquarium::snow-sheet-cell :snow frame y x) (incf snow)) (when (cl-asciiquarium::snow-sheet-cell :blizzard frame y x) (incf blizzard)))) (expect (>= blizzard (* 2 snow)) :to-be-truthy))))))
   (it "moves blizzard flakes horizontally"
     (expect (cl-asciiquarium::snow-sheet-cell :blizzard 0 0 0) :to-be #\*)
     (expect (cl-asciiquarium::snow-sheet-cell :blizzard 1 0 1) :to-be #\*))
