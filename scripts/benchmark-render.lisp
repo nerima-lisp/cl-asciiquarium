@@ -159,7 +159,7 @@ return the total UTF-8 bytes those frames write to the terminal."
                          (lambda (world moving)
                            (declare (ignore moving))
                            (cl-asciiquarium:world-advance world)))
-(defparameter +worst-case-seed+ 590)
+(defparameter +worst-case-seed+ 12791)
 (defparameter +worst-case-frames+ 300)
 
 (defun %worst-case-kind-count (world kind)
@@ -276,4 +276,6 @@ return the total UTF-8 bytes those frames write to the terminal."
             christmas (%median christmas))
     (format t "Christmas / aquarium median: ~,6F~%"
             (/ (%median christmas) (%median aquarium)))))
+
+
 

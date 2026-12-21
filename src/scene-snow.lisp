@@ -8,7 +8,7 @@
      (when (zerop (mod (+ (* 3 column) (* 5 (- row frame))) 37))
        (values #\* #\s)))
     (:blizzard
-     (when (< (mod (+ column (* 3 row) (- frame)) 66) 6)
+     (when (< (mod (+ column (* 31 row) (- frame)) 352) 32)
        (values #\* #\s)))))
 
 (defun make-snow-weather-sheet (world)
