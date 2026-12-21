@@ -94,7 +94,7 @@
     (winter-frame world :winter-landscape (if (= scene 6) 1 0))
     (winter-frame world :frozen-lake (if (= scene 6) 1 0))
     (winter-frame world :winter-hole-cover (if (= scene 6) 1 0))
-    (winter-frame world :winter-sky (if (>= scene 5) 1 0))
+    (winter-frame world :winter-sky (if (>= scene 6) 1 0))
     (winter-frame world :fox (if (and (= scene 4) (>= phase 275)) 1 0))
     (winter-frame world :fisher (case scene (3 (if (< phase 275) 1 2)) ((2 4) 1) (otherwise 0)))
     (winter-frame world :cabin (cond ((= scene 6) 2) ((= scene 5) (if (evenp (floor phase 50)) 1 3)) (t 0)))
