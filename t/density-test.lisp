@@ -34,18 +34,16 @@
                     (cl-asciiquarium::world-change-weather world weather)
                     (setf (cl-asciiquarium::world-weather-at world) 10000)
                     (dotimes (scene-index 6)
-                      (dotimes (tick (1- (if (zerop scene-index) 275 550)))
+                      (dotimes (tick (- (if (zerop scene-index) 275 550) 20))
                         (world-advance world))
-                      (let ((before (density-positions world)))
-                      (world-advance world)
+                      (let ((moving (density-advance-second world scene seed (1+ scene-index) 14)))
                       (draw-world screen world)
                       (let* ((painted (loop for y below (1- height)
                                             sum (loop for x below width
                                                       count (char/= #\Space
                                                                     (cell-char (screen-cell screen x y))))))
                              (total (* width (1- height)))
-                             (maximum (if (member weather '(:storm :blizzard)) 55 45))
-                             (moving (length (density-moving before (density-positions world)))))
+                             (maximum (if (member weather '(:storm :blizzard)) 55 45)))
                         (unless (and (<= (* 100 painted) (* maximum total))
                                      (or (= width 200) (>= (* 100 painted) (* 30 total)))
                                      (<= moving 20))
@@ -53,19 +51,47 @@
                                  scene size seed weather (1+ scene-index)
                                  (* 100.0 (/ painted total)) moving)))))))))))))))
 
-(defun density-check-motion-window (world)
-  (let ((previous (density-positions world)) (seen (make-hash-table :test #'eq)) (total 0))
-    (dotimes (tick 540)
+(defun density-check-maximum (seen peak scene seed story second)
+  (declare (ignorable peak))
+  (let ((count (hash-table-count seen)))
+    (when (> count 20)
+      (error "Too many moving creatures: ~S seed ~D scene ~D second ~D: ~D"
+             scene seed story second count))
+    count))
+
+(defun density-advance-second (world scene seed story second)
+  (let ((previous (density-positions world)) (seen (make-hash-table :test #'eq)) (peak 0))
+    (dotimes (tick 20)
       (world-advance world)
       (let* ((now (density-positions world)) (moving (density-moving previous now)))
-        (when (> (length moving) 20) (error "Too many moving creatures"))
+        (setf peak (max peak (length moving)))
         (dolist (creature moving) (setf (gethash creature seen) t))
-        (setf previous now))
-      (when (= (mod tick 20) 19)
-        (let ((count (hash-table-count seen)))
-          (when (< count 3) (error "Fewer than three movers in one second"))
-          (incf total count) (clrhash seen))))
-    (when (< total (* 27 6)) (error "Average motion below six per second"))))
+        (setf previous now)))
+    (density-check-maximum seen peak scene seed story second)))
+
+(defun density-check-motion-window (world scene seed story)
+  (let ((total 0))
+    (dotimes (second 27)
+      (let ((count (density-advance-second world scene seed story (1+ second))))
+        (when (< count 3)
+          (error "Fewer than three movers: ~S seed ~D scene ~D second ~D" scene seed story (1+ second)))
+        (incf total count)))
+    (when (< total (* 27 6)) (error "Average motion below six: ~S seed ~D scene ~D" scene seed story))))
+
+(describe "moving-creature upper bound"
+  (it "counts distinct movers across the whole second"
+    (let* ((declarations
+             (loop for index below 25
+                   collect (cl-asciiquarium::make-ambient
+                            :kind (intern (format nil "AMBIENT-DENSITY-~D" index) :keyword)
+                            :layer :far :path :round-trip :period 400 :phase (* 13 index)
+                            :speed 3 :role :muted :frames '("x") :y 2)))
+           (cl-asciiquarium::*scene-ambient* (list (cons :winter declarations)))
+           (world (make-world :scene :winter :width 80 :height 24))
+           (message (handler-case (progn (density-advance-second world :winter 73 1 1) nil)
+                      (error (condition) (princ-to-string condition)))))
+      (unless (and message (search "Too many moving creatures: :WINTER seed 73 scene 1 second 1" message))
+        (error "The one-second upper bound did not reject 25 movers: ~S" message)))))
 
 (describe "seasonal motion thresholds"
   (it "checks full-scene motion where enabled"
@@ -80,6 +106,6 @@
                   (cl-asciiquarium::world-change-weather world weather)
                   (setf (cl-asciiquarium::world-weather-at world) 10000)
                   (dotimes (scene 6)
-                    (density-check-motion-window world)
+                    (density-check-motion-window world (car entry) seed (1+ scene))
                     (dotimes (tick 10) (world-advance world))))))))))))
 

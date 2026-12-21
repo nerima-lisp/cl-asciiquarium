@@ -42,9 +42,20 @@
 
 (defun ambient-declarations (world)
   (let ((declarations (cdr (assoc (world-scene world) *scene-ambient*))))
+    (dolist (declaration declarations)
+      (dolist (palette (scene-definition-palettes (scene-definition-for (world-scene world))))
+        (unless (getf (cdr palette) (ambient-role declaration))
+          (error "Ambient ~S: color role ~S is missing from scene ~S theme ~S"
+                 (ambient-kind declaration) (ambient-role declaration) (world-scene world) (car palette)))))
     (if (or (< (world-width world) 80) (< (world-height world) 24))
         (remove-if-not #'ambient-small-p declarations)
         declarations)))
+
+(defun restyle-ambient (world creature)
+  (let ((*scene-palette* (world-scene world)))
+    (%set-creature-colors creature
+                          :style (color-style (ambient-role (getf (creature-data creature) :ambient))
+                                              :theme (world-theme world)))))
 
 (defun populate-ambient (world)
   (%set-world-creatures world
@@ -52,6 +63,7 @@
                                    (world-%creatures world)))
   (dolist (declaration (ambient-declarations world))
     (when (member (world-story-number world) (ambient-scenes declaration))
+    (register-creature-restyler (ambient-kind declaration) #'restyle-ambient)
     (multiple-value-bind (x y) (ambient-position declaration (world-story-elapsed world)
                                                 (world-width world) (world-height world))
       (%add-world-creature

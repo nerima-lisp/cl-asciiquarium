@@ -1,5 +1,14 @@
 (in-package #:cl-asciiquarium/test)
 
+(defun check-ambient-periods (registry)
+  (dolist (entry registry)
+    (loop for story from 1 to 6 do
+      (let ((periods (loop for declaration in (cdr entry)
+                           when (member story (cl-asciiquarium::ambient-scenes declaration))
+                             collect (cl-asciiquarium::ambient-period declaration))))
+        (when (and periods (<= (reduce #'lcm periods) 3300))
+          (error "Ambient periods repeat too soon: ~S scene ~D" (car entry) story))))))
+
 (describe "ambient paths"
   (it "calculates each path from the story tick without randomness"
     (dolist (path '(:one-way :round-trip :sine :arc :frames))
@@ -14,7 +23,6 @@
           (unless (and (<= 0 x 79) (<= 0 y 22)) (error "Out of bounds")))
         (unless (= (random 100000) (random 100000 state)) (error "Path drew randomness")))))
   (it "allows long combined periods and reduces small-screen declarations"
-    (unless (> (lcm 260 340 460) 3300) (error "Period too short"))
     (let* ((large (cl-asciiquarium::make-ambient :kind :ambient-large :layer :near
                    :path :frames :period 17 :role :muted :frames '("x")))
            (small (cl-asciiquarium::make-ambient :kind :ambient-small :layer :far
@@ -61,3 +69,44 @@
       (cl-asciiquarium::advance-ambient world)
       (unless (plusp (cl-asciiquarium::world-render-change-count world))
         (error "Frame change was not marked for rendering")))))
+
+(describe "ambient registration"
+  (it "checks the combined period of registered declarations in each story scene"
+    (check-ambient-periods cl-asciiquarium::*scene-ambient*)
+    (check-ambient-periods '((:winter)))
+    (let* ((declarations (loop for period in '(275 550 1100)
+                               collect (cl-asciiquarium::make-ambient
+                                        :kind :ambient-period-test :layer :far :path :frames
+                                        :period period :role :muted :frames '("x"))))
+           (rejected (handler-case (progn (check-ambient-periods (list (cons :winter declarations))) nil)
+                       (error () t))))
+      (unless rejected (error "Short combined periods were accepted"))))
+  (it "recolors the foreground and background at daypart transitions"
+    (let* ((cl-asciiquarium::*color-mode* :truecolor)
+           (declaration (cl-asciiquarium::make-ambient
+                         :kind :ambient-color-test :layer :far :path :frames
+                         :period 4000 :role :muted :frames '("x")))
+           (cl-asciiquarium::*scene-ambient* (list (cons :winter (list declaration))))
+           (world (make-world :scene :winter :width 80 :height 24 :daycycle-p t))
+           (creature (find :ambient-color-test (cl-asciiquarium::world-%creatures world)
+                           :key #'cl-asciiquarium::creature-kind)))
+      (unless creature (error "Ambient test creature missing"))
+      (flet ((check-style (fg bg)
+               (let ((style (cl-asciiquarium::creature-style creature)))
+                 (unless (and (member (apply #'style-fg fg) style :test #'equal)
+                              (member (apply #'cl-tty-kit:style-bg bg) style :test #'equal))
+                   (error "Incorrect ambient style: ~S" style)))))
+        (check-style '(143 170 187) '(15 34 48))
+        (dotimes (tick 1110) (world-advance world))
+        (check-style '(122 143 162) '(11 20 32))
+        (dotimes (tick 1100) (world-advance world))
+        (check-style '(112 122 154) '(10 13 24)))))
+  (it "rejects a color role absent from the scene palette"
+    (let* ((declaration (cl-asciiquarium::make-ambient
+                         :kind :ambient-invalid-role :layer :far :path :frames
+                         :period 4000 :role :snowdim :frames '("x")))
+           (cl-asciiquarium::*scene-ambient* (list (cons :christmas (list declaration))))
+           (message (handler-case (progn (make-world :scene :christmas) nil)
+                      (error (condition) (princ-to-string condition)))))
+      (unless (and message (search "SNOWDIM" message) (search "CHRISTMAS" message))
+        (error "Missing scene color role was not rejected: ~S" message)))))
