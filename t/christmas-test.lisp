@@ -264,7 +264,14 @@
       (expect (cl-asciiquarium::creature-x (christmas-test-kind world :sleigh)) :to-be 56)
       (let ((present (christmas-test-kind world :present)))
         (expect (cl-asciiquarium::creature-x present) :to-be 52)
-        (expect (cl-asciiquarium::creature-y present) :to-be 3)))))
+        (expect (cl-asciiquarium::creature-y present) :to-be 3))))
+  (it "keeps both sledders on the storyboard hill at the first scene midpoint"
+    (let ((world (christmas-test-world)))
+      (christmas-test-at world 275)
+      (let ((hat (christmas-test-kind world :hat-child))
+            (cap (christmas-test-kind world :christmas-child)))
+        (expect (list (cl-asciiquarium::creature-x hat) (cl-asciiquarium::creature-y hat)) :to-equal '(25 15))
+        (expect (list (cl-asciiquarium::creature-x cap) (cl-asciiquarium::creature-y cap)) :to-equal '(18 16))))))
 
 (describe "christmas present motion"
   (it "releases two presents beside the sleigh and lands them by tick 495"
