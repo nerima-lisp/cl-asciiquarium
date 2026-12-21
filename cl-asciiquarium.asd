@@ -34,6 +34,7 @@ repository. SBCL only."
                (:file "creature-cache")
                (:file "palette")
                (:file "world")
+               (:file "scene-ambient")
                (:file "vertical-line")
                (:file "art-fish-data")
                (:file "art-fish")
@@ -128,6 +129,7 @@ repository. SBCL only."
   :serial t
   :components ((:file "package")
                (:file "helpers-world")
+               (:file "ambient-test")
                (:file "signature-test")
                (:file "density-test")
                (:file "ascii-substitution-test")
