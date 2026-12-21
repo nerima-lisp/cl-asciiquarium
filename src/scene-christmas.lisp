@@ -3,7 +3,7 @@
 (progn
 (defparameter +christmas-managed-kinds+
   '(:christmas-ground :xmas-tree :christmas-lights :house :snowman
-    :hat-child :sleigh :present :christmas-sky))
+    :hat-child :christmas-child :sleigh :present :christmas-sky))
 
 (defun christmas-find (world kind)
   (find kind (world-%creatures world) :key #'creature-kind))
@@ -34,15 +34,19 @@
                      :x column :y row :z z :dx dx :ttl ttl :data data
                      :policy :none :style (color-style role :theme (world-theme world))))))
 
+(defun christmas-tree-art ()
+  (format nil "   *~%  /o\\~% /_o_\\~% /^ o\\~%/^o^ ^\\~%/o__o__o\\~% /^ o ^\\~% /^o^ ^ o\\~%/_o__o__o_\\~%    [_]"))
+
 (defun christmas-tree (world)
-  (christmas-actor world :xmas-tree
-   (format nil "   *~%  /o\\~% /_o_\\~% /^ o\\~%/^o^ ^\\~%/o__o__o\\~% /^ o ^\\~% /^o^ ^ o\\~%/_o__o__o_\\~%    [_]")
-   54 2 :z 1 :role :tree))
+  (christmas-actor world :xmas-tree (christmas-tree-art) 54 2 :z 1 :role :tree))
 
 (defun christmas-lights (world)
   (multiple-value-bind (x y) (christmas-coordinate world 54 2)
     (let* ((*scene-palette* :christmas)
-           (art (format nil "    ~%  o~%  o~%   o~%  o~% o  o  o~%   o~%  o   o~%  o  o  o"))
+           (art (map 'string (lambda (character)
+                               (if (or (char= character #\o) (char= character #\Newline))
+                                   character #\Space))
+                     (christmas-tree-art)))
            (masks (list (%glyph-mask art #\a) (%glyph-mask art #\b))))
       (make-creature :world world :kind :christmas-lights
                      :frames (list art art) :masks masks
@@ -62,10 +66,12 @@
                      :style (color-style :window :theme (world-theme world))))))
 
 (defun christmas-sleigh (world guest)
-  (christmas-actor world :sleigh
+  (let ((sleigh (christmas-actor world :sleigh
                    (format nil " _#.[+]     Y      Y~%\\_(o)__/~~~~~~==o>~~~~~~==o>")
                    0 0 :z 3 :ttl (and guest 495)
-                   :data (list :guest guest :start-tick (world-tick world)) :role :red))
+                   :data (list :guest guest :start-tick (world-tick world)) :role :red)))
+    (setf (entity-x (creature-entity sleigh)) -12)
+    sleigh))
 
 (defun christmas-public-count (world)
   (let ((kinds (scene-definition-public-kinds (scene-definition-for :christmas))))
@@ -103,22 +109,50 @@
 
 (defun christmas-add-present (world index)
   (%add-world-creature world
-                       (christmas-actor world :present "[+]" (+ 52 (* index 4)) 12
-                                        :z 2 :role :red)))
+                       (christmas-actor world :present "[+]" (+ 52 (* index 10)) 1
+                                        :z 3 :role :red :data (list :present-index index))))
+
+(defun christmas-present-release (world index)
+  (let* ((width (world-width world))
+         (column (floor (* width (+ 52 (* index 10))) 80)))
+    (ceiling (* (+ column 10) 495) (+ width 24))))
+
+(defun christmas-child (world kind)
+  (multiple-value-bind (x y) (christmas-coordinate world 45 12)
+    (let ((*scene-palette* :christmas))
+      (make-creature :world world :kind kind
+                     :frames (if (eq kind :hat-child)
+                                 (list (format nil " _#.~% (o>~%\\=====")
+                                       (format nil " _#.~% (o>~% / \\"))
+                                 (list (format nil " .-.~% (o>~%\\=====")
+                                       (format nil " .-.~% (o>~% / \\")))
+                     :x x :y y :z 3 :policy :none
+                     :style (color-style (if (eq kind :hat-child) :red :muted)
+                                         :theme (world-theme world))))))
+
+(defun christmas-snowman (world)
+  (multiple-value-bind (x y) (christmas-coordinate world 22 16)
+    (let ((*scene-palette* :christmas))
+      (make-creature :world world :kind :snowman
+                     :frames (list (format nil "~%~%`---'")
+                                   (format nil "~%( : )~%`---'")
+                                   (format nil " (o>~%( : )~%`---'"))
+                     :x x :y y :z 2 :policy :none
+                     :style (color-style :fg :theme (world-theme world))))))
 
 (defun christmas-sync (world kind wanted)
   (let ((actor (christmas-find world kind)))
     (cond ((and wanted (null actor))
            (%add-world-creature
             world (ecase kind
-                    (:hat-child (christmas-actor world kind
-                                  (format nil " _#.~% (o>~%/====")
-                                  40 12 :z 3 :role :red))
-                    (:snowman (christmas-actor world kind
-                                (format nil " (o>~%( : )~%`---'")
-                                22 16 :z 2)))))
+                    ((:hat-child :christmas-child) (christmas-child world kind))
+                    (:snowman (christmas-snowman world)))))
           ((and (not wanted) actor)
            (%drop-creature-kinds world (list kind))))))
+
+(defun christmas-motion-coordinate (width start end progress duration)
+  (floor (* width (+ (* start (- duration progress)) (* end progress)))
+         (* 80 duration)))
 
 (defun advance-christmas (world)
   (advance-snow world)
@@ -130,7 +164,8 @@
          (lights (christmas-find world :christmas-lights))
          (guest (christmas-find world :sleigh)))
     (christmas-sync world :hat-child (<= scene 2))
-    (christmas-sync world :snowman (>= scene 2))
+    (christmas-sync world :christmas-child (<= scene 2))
+    (christmas-sync world :snowman (or (> scene 2) (and (= scene 2) (>= phase 160))))
     (when (and (= scene 4) guest (getf (creature-data guest) :guest))
       (%drop-creature-kinds world '(:sleigh))
       (setf guest nil))
@@ -144,19 +179,34 @@
       (let* ((progress (if (getf (creature-data guest) :guest)
                            (min 495 (- (world-tick world) (getf (creature-data guest) :start-tick)))
                            phase))
-             (x (- width (floor (* progress (+ width 20)) 495))))
+             (x (- (floor (* progress (+ width 24)) 495) 12)))
         (when (christmas-position guest x 0)
           (incf (world-render-change-count world)))))
-    (let ((child (christmas-find world :hat-child)))
-      (when child
-        (when (christmas-position child
-                                  (if (= scene 1)
-                                      (floor (* (- width 12) phase) 495)
-                                      (if (= phase 495) (- width)
-                                          (floor (* 18 width (- 495 phase)) (* 80 495))))
-                                  (floor (* (if (= scene 1) (+ 12 (floor (* phase 6) 495)) 16)
-                                            (1- height)) 23))
-          (incf (world-render-change-count world)))))
+    (dolist (kind '(:hat-child :christmas-child))
+      (let ((child (christmas-find world kind)))
+        (when child
+          (let* ((hat (eq kind :hat-child))
+                 (start (if hat 45 38))
+                 (stop (if hat 6 12))
+                 (build (if hat 17 28))
+                 (x (cond ((= scene 1) (christmas-motion-coordinate width start stop phase 495))
+                          ((< phase 120) (christmas-motion-coordinate width stop build phase 120))
+                          ((< phase 400) (floor (* width build) 80))
+                          (t (christmas-motion-coordinate width build -16 (- phase 400) 95))))
+                 (y (if (= scene 1)
+                        (floor (* (1- height) (+ (* 12 (- 495 phase)) (* 18 phase))) (* 23 495))
+                        (floor (* (1- height) 16) 23)))
+                 (frame (if (= scene 1) 0 1)))
+            (when (or (christmas-position child x y)
+                      (/= frame (creature-frame-index child)))
+              (setf (creature-frame-index child) frame)
+              (incf (world-render-change-count world)))))))
+    (let ((snowman (christmas-find world :snowman)))
+      (when snowman
+        (let ((frame (if (> scene 2) 2 (cond ((>= phase 320) 2) ((>= phase 240) 1) (t 0)))))
+          (unless (= frame (creature-frame-index snowman))
+            (setf (creature-frame-index snowman) frame)
+            (incf (world-render-change-count world))))))
     (dolist (house (world-%creatures world))
       (when (eq (creature-kind house) :house)
         (let* ((index (getf (creature-data house) :house-index))
@@ -179,11 +229,21 @@
       (setf (entity-x (creature-entity lights))
             (if (>= scene 3) (floor (* 54 width) 80) (- width))))
     (let* ((target (cond ((< scene 4) 0)
-                         ((= scene 4) (min 3 (floor (* phase 4) 495)))
-                         (t 3)))
+                         ((= scene 4) (loop for index below 2
+                                           count (>= phase (christmas-present-release world index))))
+                         (t 2)))
            (count (count :present (world-%creatures world) :key #'creature-kind)))
       (when (> count target) (%drop-creature-kinds world '(:present)) (setf count 0))
-      (loop for index from count below target do (christmas-add-present world index)))
+      (loop for index from count below target do (christmas-add-present world index))
+      (dolist (present (world-%creatures world))
+        (when (eq (creature-kind present) :present)
+          (let* ((index (getf (creature-data present) :present-index))
+                 (release (christmas-present-release world index))
+                 (row (if (= scene 4) (min 11 (1+ (floor (- phase release) 8))) 11))
+                 (x (floor (* width (+ 52 (* index 10))) 80))
+                 (y (floor (* (1- height) row) 23)))
+            (when (christmas-position present x y)
+              (incf (world-render-change-count world)))))))
     (let ((count (christmas-public-count world)))
       (unless (eql count (getf (creature-data ground) :public-count))
         (setf (getf (creature-data ground) :public-count) count)
@@ -225,13 +285,13 @@
     (world-refresh-hud world))
   world)
 
-(dolist (kind '(:christmas-ground :xmas-tree :house :hat-child :sleigh :present :christmas-sky))
+(dolist (kind '(:christmas-ground :xmas-tree :house :hat-child :christmas-child :sleigh :present :christmas-sky))
   (register-creature-restyler kind
    (lambda (world creature)
      (let ((*scene-palette* :christmas))
        (%set-creature-colors creature
         :style (color-style (case (creature-kind creature)
-                              (:christmas-ground :muted)
+                              ((:christmas-ground :christmas-child) :muted)
                               (:xmas-tree :tree)
                               (:house :window)
                               (:christmas-sky :fg)
