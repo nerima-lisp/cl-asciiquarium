@@ -52,7 +52,7 @@ old entries would never be asked for again by a world of this size."
     (setf *decor-prototype-width* (world-width world)
           *decor-prototype-height* (world-height world)))
   (let* ((theme (world-theme world))
-         (full-key (list key theme (effective-color-mode) *ascii*)))
+         (full-key (list key theme (world-scene world) (effective-color-mode) *ascii*)))
     (or (gethash full-key *decor-prototypes*)
         (multiple-value-bind (frames masks) (funcall build)
           (when frames
@@ -395,12 +395,12 @@ counted."
     (count-if (lambda (entry) (member (fish-species-entry-name entry) discovered))
               +fish-species+)))
 
-(defun %status-groups (world)
-  "Return the status bar's left summary as a list of (DROP-RANK . SEGMENTS)
+(defun %status-groups (world) "Return the status bar's left summary as a list of (DROP-RANK . SEGMENTS)
 groups in display order, each segment a (TEXT . ROLE). A group with a higher
 DROP-RANK is dropped first when the screen is too narrow; rank 0 (the theme
 badge and the swimming/paused state) is never dropped."
-  (let ((paused-p (world-paused-p world)))
+  (if (eq (world-scene world) :aquarium)
+      (progn (let ((paused-p (world-paused-p world)))
     (list (cons 0 (list (cons " " #\B) (cons "◆" #\A) (cons " " #\B)
                         (cons (visual-theme-label (world-theme world)) #\A)
                         (cons " " #\B)))
@@ -414,6 +414,17 @@ badge and the swimming/paused state) is never dropped."
                               #\n)))
           (cons 0 (list (cons "●" (if paused-p #\m #\l))
                         (cons (if paused-p " paused" " swimming") #\n))))))
+      (list (cons 0 (list (cons " " #\B) (cons "◆" #\A) (cons " " #\B)
+                          (cons (symbol-name (world-scene world)) #\A) (cons " " #\B)))
+            (cons 3 (list (cons (cdr (assoc (world-theme world) +time-of-day-labels+)) #\n)
+                          (cons " · " #\m)
+                          (cons (string-downcase (symbol-name (world-weather world))) #\n)))
+            (cons 1 (list (cons (format nil "story ~D/6" (world-story-number world)) #\n)))
+            (cons 2 (list (cons (format nil "creatures ~D" (length (world-%creatures world))) #\n)))
+            (cons 2 (when (member (world-scene world) '(:winter :christmas))
+                      (list (cons (format nil "snow ~D/3" (world-snow-level world)) #\n))))
+            (cons 0 (list (cons "●" (if (world-paused-p world) #\m #\l))
+                          (cons (if (world-paused-p world) " paused" " playing") #\n))))))
 
 (defun %join-status-groups (groups)
   "Flatten GROUPS into one segment list: two spaces after the badge, a dot
@@ -427,7 +438,9 @@ between the groups that follow it."
 (defun %status-hints (world)
   (if (world-notification world)
       (list (cons (world-notification world) #\l) (cons " " #\p))
-      (loop for (key . label) in +status-bar-keys+
+      (loop for (key . label) in (if (eq (world-scene world) :aquarium)
+                                     +status-bar-keys+
+                                     '(("v" . "scene") ("h" . "help") ("q" . "quit")))
             append (list (cons key #\k) (cons " " #\p) (cons label #\m) (cons "  " #\p)))))
 
 (defun %segments-text (segments)
@@ -453,14 +466,12 @@ groups from the highest DROP-RANK down, then truncating what is left."
                                (subseq mask 0 (min width (length mask)))))))
            (setf groups (remove rank groups :key #'car))))
 
-(defun hud-sprite (world)
-  "Return (VALUES ART MASK ROLE-STYLES) for WORLD's one-row status bar,
+(defun hud-sprite (world) "Return (VALUES ART MASK ROLE-STYLES) for WORLD's one-row status bar,
 spanning the full width: the summary on the left and the key hints (or the
 current notification) on the right. The hints go first when the screen is
 too narrow, then the summary's least important groups (see %STATUS-GROUPS).
 A notification instead keeps its place: the summary shrinks to the columns
-it leaves, unless the notification alone is wider than the screen."
-  (let ((width (world-width world)))
+it leaves, unless the notification alone is wider than the screen." (let ((*scene-palette* (world-scene world))) (let ((width (world-width world)))
     (multiple-value-bind (right-art right-mask) (%segments-text (%status-hints world))
       (multiple-value-bind (left-art left-mask)
           (%fitting-status-summary
@@ -476,7 +487,7 @@ it leaves, unless the notification alone is wider than the screen."
                                (make-string gap :initial-element #\Space) right-art)
                   (concatenate 'string left-mask
                                (make-string gap :initial-element #\p) right-mask)
-                  (%resolve-roles (world-theme world) +status-bar-roles+)))))))
+                  (%resolve-roles (world-theme world) +status-bar-roles+))))))))
 
 (defun make-hud (world)
   "Create the status bar on WORLD's bottom row."
@@ -492,20 +503,23 @@ it leaves, unless the notification alone is wider than the screen."
     ("s" . "spawn shark") ("g" . "spawn guest") ("c" . "spawn school")
     ("a" . "ship and anchor") ("m" . "submarine") ("d" . "diver")
     ("f" . "spawn fisher") ("e" . "sprinkle food")
-    ("t" . "cycle theme")
-    ("w" . "next weather") ("n" . "next time of day")
+    ("t" . "cycle theme") ("w" . "next weather") ("n" . "next time of day")
     ("u" . "status bar") ("h" . "this help") ("z" . "fish dex")
-    ("p" . "save snapshot"))
-  "Every key binding the application implements (input.lisp), in help order.")
+    ("p" . "save snapshot") ("v" . "next scene"))
+  "Every key binding the application implements, in help order.")
 
 (defparameter +help-roles+
   '((#\o :muted :frame) (#\k :accent :frame) (#\n :fg :frame) (#\p :frame :frame))
   "o the box outline, k key names, n descriptions and the title, p padding.")
 
-(defun help-sprite (world)
-  "Return (VALUES ART MASK ROLE-STYLES) for the rounded help box, using two
-columns when one column would extend below the available water."
-  (let* ((water-rows (- (world-sand-top world)
+(defun help-sprite (world) "Return (VALUES ART MASK ROLE-STYLES) for the rounded help box, using two
+columns when one column would extend below the available water." (let ((*scene-palette* (world-scene world))) (let ((+help-entries+ (if (eq (world-scene world) :aquarium)
+                            +help-entries+
+                            '(("q" . "quit") ("r" . "redraw") ("space" . "pause")
+                              ("g" . "guest") ("t" . "next time") ("n" . "next time")
+                              ("w" . "next weather") ("u" . "status bar") ("h" . "this help")
+                              ("p" . "save snapshot") ("v" . "next scene")))))
+    (let* ((water-rows (- (world-sand-top world)
                         (1+ (world-waterline-row world))))
          (column-count (if (> (+ (length +help-entries+) 2) water-rows) 2 1))
          (row-count (ceiling (length +help-entries+) column-count))
@@ -548,7 +562,7 @@ columns when one column would extend below the available water."
            (format nil "o~Ao" (make-string inner :initial-element #\o))))
     (values (format nil "~{~A~^~%~}" (nreverse art-lines))
             (format nil "~{~A~^~%~}" (nreverse mask-lines))
-            (%resolve-roles (world-theme world) +help-roles+))))
+            (%resolve-roles (world-theme world) +help-roles+))))))
 
 (defun %glyph-mask-with-padding (text role)
   "Return a mask for TEXT giving glyphs ROLE and spaces the padding role."

@@ -28,6 +28,7 @@ repository. SBCL only."
   :serial t
   :components ((:file "package")
                (:file "conditions")
+               (:file "scene")
                (:file "geometry")
                (:file "creature")
                (:file "creature-cache")
@@ -121,6 +122,7 @@ repository. SBCL only."
   :serial t
   :components ((:file "package")
                (:file "helpers-world")
+               (:file "scene-test")
                (:file "conditions-test")
                (:file "geometry-test")
                (:file "palette-test")

@@ -25,7 +25,7 @@ to --max-fish when that is smaller. Returns 0 once RUN returns (i.e. once the
 user presses `q')."
   (multiple-value-bind (detected-columns detected-rows) (terminal-size)
     (let ((max-fish (or (option-value invocation :max-fish) +default-max-fish+)))
-      (run :width (or (option-value invocation :width) detected-columns +default-width+)
+      (run :scene (intern (string-upcase (or (option-value invocation :scene) "aquarium")) :keyword) :width (or (option-value invocation :width) detected-columns +default-width+)
            :height (or (option-value invocation :height) detected-rows +default-height+)
            :seed (option-value invocation :seed)
            :interval (/ 1 (or (option-value invocation :fps) 20))
@@ -58,10 +58,10 @@ Press q to quit, r to redraw, space to pause, +/- to grow or shrink the fish
 count, s/g to spawn a shark/guest on demand, t to cycle themes, u to toggle
 the status bar, and h for the full key list."
    :global-options
-   (list (make-option :name "width" :kind :value :type :integer
+   (list (make-option :name "scene" :kind :value :choices '("aquarium" "christmas" "winter" "sakura") :description "Scene: aquarium, christmas, winter, or sakura (default aquarium).")
+         (make-option :name "width" :kind :value :type :integer
                        :description
-                       "Terminal width override; defaults to the detected terminal size.")
-         (make-option :name "height" :kind :value :type :integer
+                       "Terminal width override; defaults to the detected terminal size.") (make-option :name "height" :kind :value :type :integer
                        :description
                        "Terminal height override; defaults to the detected terminal size.")
          (make-option :name "seed" :kind :value :type :integer

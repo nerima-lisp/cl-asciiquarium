@@ -140,10 +140,9 @@ is also how long a fish courts.")
 courting fish, then the weather and time of day (ADVANCE-SKY-EVENTS,
 update-weather.lisp). Called by WORLD-ADVANCE after the automatic shark and guest
 spawns."
-  (maybe-refill-fish world)
-  (let ((tick (world-tick world))
-        (due (world-event-due world)))
-    (loop for row in *auto-events*
+  (when (eq (world-scene world) :aquarium) (maybe-refill-fish world))
+  (when (eq (world-scene world) :aquarium)
+    (let ((tick (world-tick world)) (due (world-event-due world))) (loop for row in *auto-events*
           for index of-type fixnum from 0
           when (>= tick (svref due index))
             do (when (or (not (getf row :big)) (big-event-room-p world))
@@ -151,8 +150,8 @@ spawns."
                (setf (svref due index)
                      (+ tick (apply #'random-between (getf row :every)))))
     (when (zerop (mod tick +courting-interval-ticks+))
-      (select-courting-fish world)))
-  (advance-sky-events world)
+      (select-courting-fish world))))
+  (progn (advance-sky-events world) (unless (eq (world-scene world) :aquarium) (funcall (scene-definition-draw (scene-definition-for (world-scene world))) world)))
   world)
 
 (defun spawn-shark-now (world)
@@ -170,8 +169,7 @@ cooldown once it reaches zero. A no-op for the life of WORLD when
 WORLD-SHARK-ENABLED-P is false (the --no-shark CLI flag; see cli.lisp and
 app.lisp), including the cooldown countdown itself, so the cooldown cannot
 wander arbitrarily negative over a long disabled run."
-  (when (world-shark-enabled-p world)
-    (decf (world-shark-cooldown world))
+  (when (and (eq (world-scene world) :aquarium) (world-shark-enabled-p world)) (decf (world-shark-cooldown world))
     (when (<= (world-shark-cooldown world) 0)
       (spawn-shark-now world))))
 
@@ -199,19 +197,18 @@ automatic cooldown path) and the `g' key's manual spawn (input.lisp)."
        (dolist (segment (sea-monster-segments world leader))
          (%add-world-creature world segment))))))
 
-(defun maybe-spawn-guest (world)
-  "Count WORLD's guest cooldown down by one tick; spawn a random special
+(defun maybe-spawn-guest (world) "Count WORLD's guest cooldown down by one tick; spawn a random special
 guest (see RANDOM-GUEST-KIND and SPAWN-GUEST-NOW) and reset the cooldown once
 it reaches zero. A drawn guest that is a big event (+BIG-EVENT-KINDS+) is
 skipped while +MAX-BIG-EVENTS+ are already on screen; the kind and cooldown
 draws happen either way."
-  (decf (world-guest-cooldown world))
+  (when (eq (world-scene world) :aquarium) (decf (world-guest-cooldown world))
   (when (<= (world-guest-cooldown world) 0)
     (let ((kind (random-guest-kind)))
       (when (or (not (member kind +big-event-kinds+ :test #'eq))
                 (big-event-room-p world))
         (spawn-guest-now world kind)))
-    (setf (world-guest-cooldown world) (apply #'random-between +guest-cooldown-range+))))
+    (setf (world-guest-cooldown world) (apply #'random-between +guest-cooldown-range+)))))
 
 (defun maybe-emit-bubble (world fish)
   "Count FISH's per-fish bubble timer (stored in its :BUBBLE-TIMER data entry)

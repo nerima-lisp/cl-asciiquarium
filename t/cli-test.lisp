@@ -109,7 +109,7 @@
                              (parse-argv *app* '("asciiquarium"))))
                      :to-be-truthy)
              (expect (equal arguments
-                            '(:width 100 :height 40 :seed nil :interval 1/20
+                            '(:scene :aquarium :width 100 :height 40 :seed nil :interval 1/20
                               :shark-enabled-p t :monochrome-p nil :theme :abyss
                               :color-mode :ansi256 :ascii-p nil
                               :fish-count 18 :max-fish 30 :calm-p nil
@@ -142,7 +142,7 @@
                                            "--max-fish" "10" "--calm" "--no-daycycle"))))
                      :to-be-truthy)
              (expect (equal arguments
-                            '(:width 90 :height 30 :seed 42 :interval 1/25
+                            '(:scene :aquarium :width 90 :height 30 :seed 42 :interval 1/25
                               :shark-enabled-p nil :monochrome-p t :theme :moonlight
                               :color-mode :mono :ascii-p t
                               :fish-count 10 :max-fish 10 :calm-p t

@@ -73,9 +73,7 @@ otherwise a +FIXED-RGB-COLORS+ entry."
         (string (%hex-rgb designator))
         (cons designator)
         (keyword
-         (or (and theme
-                  (getf (cdr (assoc theme +theme-rgb-palettes+)) designator))
-             (getf +fixed-rgb-colors+ designator))))
+         (or (and theme (not (eq *scene-palette* :aquarium)) (scene-palette-color *scene-palette* theme designator)) (and theme (getf (cdr (assoc theme +theme-rgb-palettes+)) designator)) (getf +fixed-rgb-colors+ designator))))
       (error 'asciiquarium-invalid-argument
              :value designator
              :expected (format nil "a \"#rrggbb\" string, an (R G B) list, or a color role of theme ~(~S~) or the fixed colors"

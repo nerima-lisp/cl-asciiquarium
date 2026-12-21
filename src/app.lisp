@@ -47,8 +47,7 @@ is left behind when a key quits."
       (when (world-snapshot-requested-p state)
         (setf (world-snapshot-requested-p state) nil)
         (world-notify state (snapshot-notification
-                             (save-snapshot (renderer-screen renderer) snapshot-directory
-                                            (get-universal-time))))))))
+                             (save-snapshot (renderer-screen renderer) snapshot-directory (get-universal-time) (world-scene state))))))))
 
 (defun quit-on-signal (world)
   "The action RUN's SIGTERM/SIGHUP handler performs: set WORLD-QUITP, so the
@@ -86,12 +85,11 @@ file held when it was read."
     (setf saved-count (zukan-save-if-grown world path saved-count))
     world))
 
-(defun run (&key (width +default-width+) (height +default-height+) fish-count
+(defun run (&key (scene :aquarium) (width +default-width+) (height +default-height+) fish-count
             (max-fish +default-max-fish+) seed
             (interval 1/20) (stream *standard-output*) (shark-enabled-p t)
             monochrome-p (theme :abyss) (color-mode :ansi16) ascii-p calm-p
-            (daycycle-p t) (dex-path (default-zukan-path)))
-  "Run the aquarium in the real terminal until `q' is pressed, or SIGTERM/
+            (daycycle-p t) (dex-path (default-zukan-path))) "Run the aquarium in the real terminal until `q' is pressed, or SIGTERM/
 SIGHUP arrives from outside (see INSTALL-QUIT-SIGNAL-HANDLER) -- both quit
 exactly as cleanly, restoring the terminal via WITH-TERMINAL-SESSION's
 UNWIND-PROTECT rather than leaving it in raw/alternate-screen mode. WIDTH and
@@ -108,8 +106,7 @@ CALM-P (--calm), and DAYCYCLE-P (NIL under --no-daycycle) go to MAKE-WORLD.
 DEX-PATH is the dex file (LOAD-ZUKAN): its species start the world's
 discoveries, and each new discovery is saved to it. When it is unreadable the
 status bar says so and this run never writes it."
-  (when seed
-    (setf *random-state* (sb-ext:seed-random-state seed)))
+  (progn (parse-scene scene) (when seed (setf *random-state* (sb-ext:seed-random-state seed))))
   (multiple-value-bind (known-species dex-writable-p) (load-zukan dex-path)
     ;; LET*, not LET: MAKE-WORLD's init-form must run after *MONOCHROME* is
     ;; bound, since it constructs every background/fish creature (via
@@ -119,7 +116,7 @@ status bar says so and this run never writes it."
     (let* ((*monochrome* monochrome-p)
            (*color-mode* color-mode)
            (*ascii* ascii-p)
-           (world (make-world :width width :height height
+           (world (make-world :scene (parse-scene scene) :width width :height height
                                :fish-count (or fish-count +default-fish-count+)
                                :max-fish max-fish
                                :calm-p calm-p

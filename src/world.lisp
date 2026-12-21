@@ -137,6 +137,10 @@ the later ones, so building a world draws no random number for it.")
 (progn
   (defparameter +guest-cooldown-range+ (quote (140 360)))
   (defstruct (world (:constructor %make-world)) "The simulation state. Internal mutation of %CREATURES always goes through the cache-maintaining world helpers."
+    (initial-theme :abyss :type keyword) (scene :aquarium :type keyword)
+    (story-start 0 :type integer)
+    (daycycle-p t :type boolean)
+    (snow-level 0 :type (integer 0 3))
     (width 0 :type fixnum)
     (height 0 :type fixnum)
     (tick 0 :type fixnum)
@@ -187,18 +191,16 @@ sprite's own height from BOTTOM."
   (let ((top (+ (world-waterline-row world) 2)))
     (values top (max top (1- (world-sand-top world))))))
 
-(defun world-background-cell (world)
-  "Return WORLD's cached BACKGROUND-CELL for its current theme and color mode,
+(defun world-background-cell (world) "Return WORLD's cached BACKGROUND-CELL for its current theme and color mode,
 recomputing it only when either has changed since the last call, so the
-renderer can ask for it every frame without allocating."
-  (let ((theme (world-theme world))
+renderer can ask for it every frame without allocating." (let ((*scene-palette* (world-scene world))) (let ((theme (world-theme world))
         (mode (effective-color-mode)))
     (unless (and (eq theme (world-%background-theme world))
                  (eq mode (world-%background-mode world)))
       (setf (world-%background-cell world) (background-cell theme)
             (world-%background-theme world) theme
             (world-%background-mode world) mode))
-    (world-%background-cell world)))
+    (world-%background-cell world))))
 
 (defun world-notify (world message)
   "Show MESSAGE in the status bar's right-hand side for four seconds of
@@ -311,15 +313,53 @@ creature, so an owner marked by any path takes its children with it."
       (%rebuild-world-render-order world))))
 
 (progn
+  (progn
   (defun populate-background (world)
     (dolist (creature (make-background-creatures world))
       (%add-world-creature world creature)))
+  (defun populate-scene-background (world) (let ((*scene-palette* (world-scene world))) (%add-world-creature
+     world (make-creature :world world :kind :scene-ground
+                          :frames (list (make-string (world-width world) :initial-element #\_))
+                          :style (world-style world :white) :z 0 :policy :none
+                          :x 0 :y (max 0 (- (world-height world) 2)) :dx 0 :dy 0))))
+  (defun world-story-elapsed (world)
+    (- (world-tick world) (world-story-start world)))
+  (defun world-story-number (world)
+    (story-scene-number (world-story-elapsed world)))
+  (defun world-next-story-daypart (world)
+    (let* ((elapsed (world-story-elapsed world))
+           (next (story-next-daypart-tick elapsed)))
+      (setf (world-story-start world) (- (world-tick world) next))
+      (when (world-daycycle-p world)
+        (world-set-theme world (story-scene-theme next))
+        (setf (world-daypart-at world) (+ (world-tick world) +daypart-ticks+)))
+      (world-refresh-hud world))
+    world)
+  (defun world-switch-scene (world)
+    (let* ((old (scene-definition-for (world-scene world)))
+           (position (position (world-weather world) (scene-definition-weather old)))
+           (next-name (next-in-cycle (world-scene world)
+                                     (mapcar #'scene-definition-name +scene-definitions+)))
+           (next (scene-definition-for next-name))
+           (old-weather-at (world-weather-at world)))
+      (%set-world-creatures world nil)
+      (setf (world-snow-level world) (if (and (eq (world-scene world) :christmas) (eq next-name :winter)) (world-snow-level world) 0)
+            (world-scene world) next-name (world-weather world) (nth position (scene-definition-weather next)) (world-story-start world) (world-tick world))
+      (unless (eq next-name :aquarium)
+        (progn (world-set-theme world (if (world-daycycle-p world) :coral (world-initial-theme world))) (when (world-daycycle-p world) (setf (world-daypart-at world) (+ (world-tick world) +daypart-ticks+)))))
+      (if (eq next-name :aquarium) (progn (funcall (scene-definition-background next) world) (populate-fish world (world-fish-count world)) (populate-gulls world)) (funcall (scene-definition-background next) world))
+      (when (world-hud-visible-p world)
+        (%add-world-creature world (make-hud world)))
+      (unless (eq next-name :aquarium)
+        (let ((*scene-palette* next-name)) (let ((sheet (funcall (scene-definition-weather-sheet next) world))) (when sheet (%add-world-creature world sheet)))))
+      (setf (world-weather-at world) old-weather-at (world-%background-theme world) nil)
+      (incf (world-render-change-count world)))
+    world))
   (defun populate-fish (world count)
     (dotimes (i count)
       (%add-world-creature world (make-fish world)))))
 
-(defun make-world (&key
-                   (width +default-width+)
+(defun make-world (&key (scene :aquarium) (width +default-width+)
                    (height +default-height+)
                    (fish-count +default-fish-count+)
                    (max-fish +default-max-fish+)
@@ -329,8 +369,7 @@ creature, so an owner marked by any path takes its children with it."
                    (theme :abyss)
                    (hud-visible-p t)
                    (ticks-per-second 20)
-                   discovered-species)
-  "Create a WORLD of WIDTH by HEIGHT, populated with the background decoration
+                   discovered-species) "Create a WORLD of WIDTH by HEIGHT, populated with the background decoration
 and FISH-COUNT fish at random lanes and speeds. The shark and guest cooldowns
 start at a random point in their range so a fresh run does not always wait the
 full cooldown before the first shark or guest appears. SHARK-ENABLED-P, when
@@ -345,11 +384,7 @@ them draws a random number, and the first weather change is the fixed
 holds, starts WORLD-DISCOVERED-SPECIES, so only a species missing from it is
 a new discovery (and a rare one is announced) as the fish are populated."
   (assert-dimensions width height)
-  (let* ((theme (parse-visual-theme theme))
-         (world
-          (%make-world
-           :width
-           width
+  (let* ((*scene-palette* scene) (initial-theme (parse-visual-theme theme)) (theme (if (eq (parse-scene scene) :aquarium) (parse-visual-theme theme) (scene-initial-theme (parse-visual-theme theme) daycycle-p))) (world (%make-world :scene scene :initial-theme initial-theme :daycycle-p daycycle-p :width width
            :height
            height
            :tick
@@ -383,25 +418,20 @@ a new discovery (and a rare one is announced) as the fish are populated."
            :discovered-species
            (copy-list discovered-species)
            :shark-cooldown
-           (apply #'random-between +shark-cooldown-range+)
+           (if (eq scene :aquarium) (apply #'random-between +shark-cooldown-range+) 0)
            :guest-cooldown
-           (apply #'random-between +guest-cooldown-range+))))
-    (populate-background world)
-    (populate-fish world fish-count)
-    (populate-gulls world)
+           (if (eq scene :aquarium) (apply #'random-between +guest-cooldown-range+) 0)))) (funcall (scene-definition-background (scene-definition-for (world-scene world))) world)
+    (when (eq (world-scene world) :aquarium) (populate-fish world fish-count))
+    (when (eq (world-scene world) :aquarium) (populate-gulls world))
     (when hud-visible-p
       (%add-world-creature world (make-hud world)))
     world))
 
 (defparameter +background-creature-kinds+
   '(:ambient-current :waterline :ripple :sky :sand :castle :seaweed
-    :coral :rock :starfish :vent :chest
-    :plume
-    :octopus
-    :crab
-    :plankton :rain-sheet :storm-sheet)
-  "Every CREATURE-KIND MAKE-BACKGROUND-CREATURES (art-decor.lisp) lays out
-from the screen size, and so WORLD-RESIZE rebuilds.")
+    :coral :rock :starfish :vent :chest :plume :octopus :crab
+    :plankton :rain-sheet :storm-sheet :snow-sheet :scene-ground)
+  "Every background creature kind rebuilt when the world is resized.")
 
 (defun %drop-creature-kinds (world kinds)
   "Take every creature whose kind is in KINDS out of WORLD together with the
@@ -415,8 +445,7 @@ threatens again."
       (setf (creature-removep creature) t)))
   (%flush-removed-creatures world))
 
-(defun world-resize (world width height)
-  "Resize WORLD to WIDTH by HEIGHT in place, returning WORLD.
+(defun world-resize (world width height) "Resize WORLD to WIDTH by HEIGHT in place, returning WORLD.
 Existing creatures keep their current position; a creature now outside the
 new bounds is clamped back inside rather than left to drift until its next
 ENTITY-TICK notices, since a resize can move the bounds inward faster than any
@@ -428,8 +457,7 @@ paused world shows both there without waiting for a tick. The background (+BACKG
 is laid out from the screen size, so it is rebuilt for the new size rather
 than clamped (the old octopus's tentacle and ink leave with it, see
 %DROP-CREATURE-KINDS), and the status bar is refreshed onto the new bottom
-row."
-  (assert-dimensions width height)
+row." (assert-dimensions width height)
   (setf (world-width world) width
         (world-height world) height)
   (dolist (creature (world-%creatures world))
@@ -454,9 +482,13 @@ row."
       (when place
         (funcall place world creature))))
   (%drop-creature-kinds world +background-creature-kinds+)
-  (populate-background world)
-  (populate-gulls world)
+  (funcall (scene-definition-background (scene-definition-for (world-scene world))) world)
+  (when (eq (world-scene world) :aquarium) (populate-gulls world))
   (world-refresh-hud world)
+  (unless (eq (world-scene world) :aquarium)
+    (let* ((*scene-palette* (world-scene world))
+           (sheet (funcall (scene-definition-weather-sheet (scene-definition-for (world-scene world))) world)))
+      (when sheet (%add-world-creature world sheet))))
   world)
 
 (defparameter +transient-creature-kinds+ '(:fish
@@ -495,17 +527,15 @@ by-products, every special guest, and food. Deliberately excludes the background
 is not what a player watching the aquarium expects a redraw to change, and
 the UI state is independent of aquarium population.")
 
-(defun world-refresh-hud (world)
-  "Rebuild the status bar's text for WORLD's current state and keep it on the
-bottom row. Called whenever something the bar shows changes, never per tick."
-  (let ((hud (find :hud
+(defun world-refresh-hud (world) "Rebuild the status bar's text for WORLD's current state and keep it on the
+bottom row. Called whenever something the bar shows changes, never per tick." (let ((*scene-palette* (world-scene world))) (let ((hud (find :hud
                    (world-%creatures world)
                    :key #'creature-kind)))
     (when hud
       (multiple-value-bind (art mask role-styles) (hud-sprite world)
         (%set-creature-frames hud (list art) :masks (list mask) :role-styles role-styles))
       (setf (entity-y (creature-entity hud)) (world-status-row world))))
-  world)
+  world))
 
 (defvar *creature-restylers* (make-hash-table :test #'eq)
   "Maps a CREATURE-KIND to a (WORLD CREATURE) function that recolors that
@@ -524,23 +554,21 @@ every special guest."
    (lambda (world creature)
      (%set-creature-colors creature :style (world-style world color)))))
 
-(defun world-set-theme (world theme)
-  "Switch WORLD to THEME by recoloring every creature in place. Unlike a scene
+(defun world-set-theme (world theme) "Switch WORLD to THEME by recoloring every creature in place. Unlike a scene
 rebuild, no creature is removed, added, or moved and no random number is drawn,
 so a theme change (the `t' key, or the time of day) never reshuffles the
-aquarium."
-  (setf (world-theme world) (parse-visual-theme theme))
+aquarium." (let ((*scene-palette* (world-scene world))) (setf (world-theme world) (parse-visual-theme theme))
   (dolist (creature (world-%creatures world))
     (let ((restyler (gethash (creature-kind creature) *creature-restylers*)))
       (when restyler
         (funcall restyler world creature))))
   (incf (world-render-change-count world))
-  world)
+  world))
 
 (defun world-cycle-theme (world)
   "Cycle WORLD to the next visual theme, recoloring it in place, and restart
 the time-of-day cycle from it."
-  (world-change-daypart world (next-visual-theme (world-theme world))))
+  (if (eq (world-scene world) :aquarium) (world-change-daypart world (next-visual-theme (world-theme world))) (world-next-story-daypart world)))
 
 (defun next-in-cycle (item cycle)
   "The entry after ITEM in the list CYCLE, wrapping from the last to the first."
@@ -553,14 +581,14 @@ cycle: the next automatic change is +DAYPART-TICKS+ from now, or never when
 WORLD-DAYPART-AT is 0 (--no-daycycle). The one entry point for the automatic
 change, the `n' key, and the `t' key."
   (world-set-theme world theme)
-  (populate-gulls world)
+  (when (eq (world-scene world) :aquarium) (populate-gulls world))
   (unless (zerop (world-daypart-at world))
     (setf (world-daypart-at world) (+ (world-tick world) +daypart-ticks+)))
   world)
 
 (defun world-advance-daypart (world)
   "Move WORLD to the next time of day now. Bound to the `n' key."
-  (world-change-daypart world (next-in-cycle (world-theme world) +daypart-themes+)))
+  (if (eq (world-scene world) :aquarium) (world-change-daypart world (next-in-cycle (world-theme world) +daypart-themes+)) (world-next-story-daypart world)))
 
 (defun world-toggle-hud (world)
   "Toggle the persistent status bar without drawing outside the renderer."
@@ -571,23 +599,21 @@ change, the `n' key, and the `t' key."
        (remove :hud (world-%creatures world) :key #'creature-kind)))
   world)
 
-(defun world-redraw (world)
-  "Reshuffle WORLD: remove every fish, shark, bubble, and guest (see
+(defun world-redraw (world) "Reshuffle WORLD: remove every fish, shark, bubble, and guest (see
 +TRANSIENT-CREATURE-KINDS+), then repopulate fish at fresh random positions.
 The background (waterline, castle, seaweed, the octopus) is left in place,
 since it is not what a player watching the aquarium expects a redraw to
 change; the octopus's tentacle and ink are transient and go. Bound to the `r'
 key; see input.lisp."
-  (%drop-creature-kinds world +transient-creature-kinds+)
+  (if (eq (world-scene world) :aquarium) (progn (%drop-creature-kinds world +transient-creature-kinds+)
   (populate-fish world (world-fish-count world))
-  (setf (world-shark-cooldown world) (apply
-                                      #'random-between
-                                      +shark-cooldown-range+))
-  (setf (world-guest-cooldown world) (apply
-                                      #'random-between
-                                      +guest-cooldown-range+))
+  (setf (world-shark-cooldown world) (apply #'random-between +shark-cooldown-range+))
+  (setf (world-guest-cooldown world) (apply #'random-between +guest-cooldown-range+))
   (world-refresh-hud world)
   world)
+      (progn (%drop-creature-kinds world '(:scene-ground))
+             (funcall (scene-definition-background (scene-definition-for (world-scene world))) world)
+             (world-refresh-hud world) world)))
 
 (defun world-increase-fish-count (world)
   "Raise WORLD-FISH-COUNT by one (up to WORLD-MAX-FISH) and push one freshly

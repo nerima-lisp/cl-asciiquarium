@@ -157,20 +157,22 @@ character to, or NIL when EVENT is not a :CHARACTER event bound to any entry."
                     :test (lambda (code characters) (member code characters :test #'char=))))))
 
 (defun world-apply-key-event (world event)
-  "Apply one decoded cl-tty-kit KEY-EVENT to WORLD, returning WORLD.
-An event satisfying QUIT-KEY-EVENT-P (q, Q, or Ctrl-C) sets WORLD-QUITP; s/S
-force-spawns a shark immediately when WORLD-SHARK-ENABLED-P is true
-(SPAWN-SHARK-NOW, spawn.lisp; a no-op under --no-shark); every other bound
-key runs the action +KEY-BINDINGS+ maps it to (see CHARACTER-EVENT-ACTION).
-Every other event (including :SPECIAL keys such as arrows, which this
-application does not bind) is ignored."
   (cond
     ((quit-key-event-p event) (setf (world-quitp world) t))
-    ((and (or (character-key-event-p event #\s) (character-key-event-p event #\S))
+    ((or (character-key-event-p event #\v) (character-key-event-p event #\V))
+     (world-switch-scene world))
+    ((and (not (eq (world-scene world) :aquarium))
+          (or (character-key-event-p event #\g) (character-key-event-p event #\G)))
+     (funcall (scene-definition-guest (scene-definition-for (world-scene world))) world))
+    ((and (eq (world-scene world) :aquarium)
+          (or (character-key-event-p event #\s) (character-key-event-p event #\S))
           (world-shark-enabled-p world))
      (spawn-shark-now world))
-    (t (let ((action (character-event-action event)))
-         (when action (funcall action world)))))
+    ((or (eq (world-scene world) :aquarium)
+         (and (eq (key-event-type event) :character)
+              (find (char-downcase (key-event-code event)) " rtnwuhp")))
+     (let ((action (character-event-action event)))
+       (when action (funcall action world)))))
   world)
 
 (defun world-apply-key-events (world events)
@@ -179,6 +181,6 @@ WORLD-APPLY-MOUSE-EVENT (update-food.lisp), every other event via
 WORLD-APPLY-KEY-EVENT."
   (dolist (event events)
     (if (typep event 'mouse-event)
-        (world-apply-mouse-event world event)
+        (when (eq (world-scene world) :aquarium) (world-apply-mouse-event world event))
         (world-apply-key-event world event)))
   world)

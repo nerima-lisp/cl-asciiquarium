@@ -19,24 +19,27 @@ per +STORM-SWAY-STEP-TICKS+ ticks.")
 
 (defparameter +storm-sway-step-ticks+ 6)
 
-(defun world-change-weather (world weather)
-  "Switch WORLD to WEATHER now: replace the previous weather's sheet with
-WEATHER's (MAKE-WEATHER-SHEET), schedule the next change, and refresh the
-status bar, which names the weather."
-  (setf (world-weather world) weather
-        (world-weather-at world) (+ (world-tick world)
-                                    (apply #'random-between +weather-interval-range+)))
-  (dolist (creature (world-%creatures world))
-    (when (member (creature-kind creature) +weather-sheet-kinds+ :test #'eq)
-      (setf (creature-removep creature) t)))
-  (let ((sheet (make-weather-sheet world)))
-    (when sheet
-      (%add-world-creature world sheet)))
-  (world-refresh-hud world))
+(progn
+  (defun make-scene-weather-sheet (world)
+    (when (member (world-weather world) '(:snow :blizzard))
+      (make-creature :world world :kind :snow-sheet :frames (list "*   *   *")
+                     :x 0 :y 0 :dx 0 :dy 0 :z 2 :policy :none)))
+  (defun scene-no-guest (world) world)
+  (defun world-change-weather (world weather)
+    (let ((*scene-palette* (world-scene world)))
+      (setf (world-weather world) weather
+            (world-weather-at world) (+ (world-tick world)
+                                        (apply #'random-between +weather-interval-range+)))
+      (dolist (creature (world-%creatures world))
+        (when (member (creature-kind creature) (cons :snow-sheet +weather-sheet-kinds+) :test #'eq)
+          (setf (creature-removep creature) t)))
+      (let ((sheet (funcall (scene-definition-weather-sheet (scene-definition-for (world-scene world))) world)))
+        (when sheet (%add-world-creature world sheet)))
+      (world-refresh-hud world))))
 
 (defun world-advance-weather (world)
   "Move WORLD to the next weather now. Bound to the `w' key."
-  (world-change-weather world (next-in-cycle (world-weather world) +weather-order+))
+  (world-change-weather world (next-in-cycle (world-weather world) (scene-definition-weather (scene-definition-for (world-scene world)))))
   world)
 
 (defun spawn-flash-now (world x)
@@ -88,11 +91,16 @@ boats, and move to the next time of day when WORLD-DAYPART-AT (0 under
 --no-daycycle) is due."
   (let ((tick (world-tick world)))
     (when (>= tick (world-weather-at world))
-      (world-change-weather world (next-in-cycle (world-weather world) +weather-order+)))
+      (world-change-weather world (next-in-cycle (world-weather world) (scene-definition-weather (scene-definition-for (world-scene world))))))
     (when (eq (world-weather world) :storm)
       (maybe-strike-lightning world))
     (sway-boats world)
-    (let ((due (world-daypart-at world)))
-      (when (and (plusp due) (>= tick due))
-        (world-advance-daypart world))))
+    (if (eq (world-scene world) :aquarium)
+        (let ((due (world-daypart-at world))) (when (and (plusp due) (>= tick due))
+        (world-advance-daypart world)))
+        (when (zerop (mod (world-story-elapsed world) +story-scene-ticks+))
+          (when (world-daycycle-p world)
+            (unless (eq (world-theme world) (story-scene-theme (world-story-elapsed world))) (world-set-theme world (story-scene-theme (world-story-elapsed world))))
+            (setf (world-daypart-at world) (+ tick (- +daypart-ticks+ (mod (world-story-elapsed world) +daypart-ticks+)))))
+          (world-refresh-hud world))))
   world)
