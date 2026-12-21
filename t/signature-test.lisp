@@ -41,3 +41,62 @@
                           (error "Missing visible kinds ~S: ~S ~S seed ~D settings ~S weather ~S"
                                  missing scene size seed settings weather))))))))))))))
 
+(defun signature-ambient-overlays-p (creature order column row)
+  (some (lambda (other)
+          (when (or (getf (cl-asciiquarium::creature-data other) :ambient)
+                    (eq (cl-asciiquarium::creature-kind other) :christmas-shooting-star))
+            (let* ((x (- column (round (cl-asciiquarium::creature-x other))))
+                   (y (- row (round (cl-asciiquarium::creature-y other))))
+                   (line (and (<= 0 y) (nth y (cl-asciiquarium::split-sprite-lines
+                                               (cl-asciiquarium::creature-art other))))))
+              (and line (<= 0 x) (< x (length line)) (char/= (char line x) #\Space)))))
+        (rest (member creature order))))
+
+(defun check-christmas-signature-occlusion (width height)
+  (let ((world (make-world :scene :christmas :width width :height height))
+        (actual (make-screen width height))
+        (baseline (make-screen width height)))
+    (cl-asciiquarium::world-change-weather world :clear)
+    (setf (cl-asciiquarium::world-weather-at world) 10000
+          (cl-asciiquarium::world-guest-cooldown world) 10000)
+    (dotimes (tick 3300)
+      (when t
+        (let* ((creatures (cl-asciiquarium::world-%creatures world))
+               (order (copy-list (cl-asciiquarium::%world-render-order world)))
+               (required (remove-if-not
+                          (lambda (creature)
+                            (member (cl-asciiquarium::creature-kind creature)
+                                    '(:xmas-tree :sleigh :present :hat-child :snowman :house)))
+                          creatures)))
+          (draw-world actual world)
+          (unwind-protect
+               (progn
+                 (cl-asciiquarium::%set-world-creatures
+                  world (remove-if (lambda (creature)
+                                     (or (getf (cl-asciiquarium::creature-data creature) :ambient)
+                                         (eq (cl-asciiquarium::creature-kind creature) :christmas-shooting-star)))
+                                   creatures))
+                 (draw-world baseline world))
+            (cl-asciiquarium::%set-world-creatures world creatures))
+          (dolist (creature required)
+            (let ((x (round (cl-asciiquarium::creature-x creature)))
+                  (y (round (cl-asciiquarium::creature-y creature))))
+              (loop for line in (cl-asciiquarium::split-sprite-lines (cl-asciiquarium::creature-art creature))
+                    for row from y do
+                (loop for glyph across line for column from x
+                      when (and (<= 0 column) (< column width) (<= 0 row) (< row (1- height))
+                                (char/= glyph #\Space)
+                                (char= glyph (cl-tty-kit:cell-char (cl-tty-kit:screen-cell baseline column row)))
+                                (or (char/= glyph (cl-tty-kit:cell-char (cl-tty-kit:screen-cell actual column row)))
+                                    (signature-ambient-overlays-p creature order column row)))
+                        do (error "Occluded ~S at ~Dx~D (~D,~D), tick ~D"
+                                  (cl-asciiquarium::creature-kind creature) width height column row tick)))))))
+      (world-advance world))))
+
+(describe "christmas signatures remain visible"
+  (it "at 60x18" (check-christmas-signature-occlusion 60 18))
+  (it "at 70x20" (check-christmas-signature-occlusion 70 20))
+  (it "at 80x24" (check-christmas-signature-occlusion 80 24))
+  (it "at 100x30" (check-christmas-signature-occlusion 100 30))
+  (it "at 200x50" (check-christmas-signature-occlusion 200 50)))
+

@@ -1,8 +1,8 @@
 (in-package #:cl-asciiquarium)
 
-(defstruct (ambient (:constructor %make-ambient)) kind layer path speed period phase scenes role frames x y amplitude small-p reference-p (start-phase 0) start-scene)
+(defstruct (ambient (:constructor %make-ambient)) kind layer path speed period phase scenes role frames x y amplitude small-p reference-p wrap-p (start-phase 0) start-scene)
 
-(defun make-ambient (&key kind layer path (speed 1) period (phase 0) (scenes '(1 2 3 4 5 6)) role frames (x 0) (y 0) (amplitude 1) small-p reference-p (start-phase 0) start-scene)
+(defun make-ambient (&key kind layer path (speed 1) period (phase 0) (scenes '(1 2 3 4 5 6)) role frames (x 0) (y 0) (amplitude 1) small-p reference-p wrap-p (start-phase 0) start-scene)
   (unless (and (keywordp kind) (uiop:string-prefix-p "AMBIENT-" (symbol-name kind))
                (member layer '(:far :middle :near))
                (member path '(:one-way :round-trip :sine :arc :frames))
@@ -15,13 +15,13 @@
     (error "Invalid ambient declaration: ~S" kind))
   (%make-ambient :kind kind :layer layer :path path :speed speed :period period
                  :phase phase :scenes scenes :role role :frames frames
-                 :x x :y y :amplitude amplitude :small-p small-p :reference-p reference-p :start-phase start-phase :start-scene start-scene))
+                 :x x :y y :amplitude amplitude :small-p small-p :reference-p reference-p :wrap-p wrap-p :start-phase start-phase :start-scene start-scene))
 
 (defvar *scene-ambient* nil)
 
 (defun ambient-position (ambient tick width height)
   (let* ((period (ambient-period ambient))
-         (phase (mod (+ tick (ambient-phase ambient)) period))
+         (phase (if (ambient-start-scene ambient) (- (mod tick 550) (if (= (1+ (floor (mod tick 3300) 550)) (ambient-start-scene ambient)) (ambient-start-phase ambient) 0)) (mod (+ tick (ambient-phase ambient)) period)))
          (fraction (/ phase period))
          (distance (* (ambient-speed ambient) period 1/20))
          (wave (sin (* 2 pi fraction)))
@@ -30,14 +30,14 @@
          (y (ambient-y ambient)))
     (multiple-value-bind (dx dy)
         (ecase (ambient-path ambient)
-          (:one-way (values (* distance fraction) 0))
+          (:one-way (values (if (ambient-wrap-p ambient) (* (ambient-speed ambient) (/ (+ tick (ambient-phase ambient)) 20)) (* distance fraction)) 0))
           (:round-trip (values (* distance triangle) 0))
           (:sine (values (* distance triangle) (* (ambient-amplitude ambient) wave)))
           (:arc (values (* distance fraction) (* (- (ambient-amplitude ambient)) 4 fraction (- 1 fraction))))
           (:frames (values 0 0)))
       (let ((x-scale (if (ambient-reference-p ambient) (/ width 80) 1))
             (y-scale (if (ambient-reference-p ambient) (/ (1- height) 23) 1)))
-        (values (max 0 (min (1- width) (round (* x-scale (+ x dx)))))
+        (values (max 0 (min (1- width) (round (if (ambient-wrap-p ambient) (mod (+ (* x-scale x) dx) width) (* x-scale (+ x dx))))))
                 (max 0 (min (- height 2) (round (* y-scale (+ y dy))))))))))
 
 (defun ambient-declarations (world)
