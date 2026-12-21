@@ -231,7 +231,11 @@
   world)
 
 (defun populate-christmas (world)
-  (%drop-creature-kinds world +christmas-managed-kinds+)
+  (let ((sleigh (christmas-find world :sleigh)))
+    (%drop-creature-kinds world
+                          (if (and sleigh (getf (creature-data sleigh) :guest))
+                              (remove :sleigh +christmas-managed-kinds+)
+                              +christmas-managed-kinds+)))
   (populate-snow-background world)
   (%drop-creature-kinds world (list :scene-ground))
   (%set-creature-frames (snow-controller world)
