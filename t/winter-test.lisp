@@ -228,3 +228,71 @@
             (cl-asciiquarium::world-weather-at world) 10000)
       (advance-winter-ticks world 600)
       (expect (cl-asciiquarium::world-snow-level world) :to-be 0))))
+
+(defun winter-storyboard-frames ()
+  (let* ((path (asdf:system-relative-pathname "cl-asciiquarium" "t/data/scenes/winter/story-80x24.txt"))
+         (pages (uiop:split-string (uiop:read-file-string path) :separator '(#\Page)))
+         (screens (mapcar (lambda (page)
+                            (remove-if (lambda (line) (zerop (length line)))
+                                       (uiop:split-string page :separator '(#\Newline))))
+                          pages)))
+    (assert (= (length screens) 13))
+    (assert (every (lambda (screen)
+                     (or (and (= (length screen) 24)
+                              (every (lambda (line) (= (length line) 80)) screen))
+                         (and (= (length screen) 18)
+                              (every (lambda (line) (= (length line) 60)) screen))))
+                   screens))
+    (let ((frames (remove-if-not (lambda (screen) (= (length screen) 24)) screens)))
+      (assert (= (length frames) 12))
+      frames)))
+
+(defun winter-storyboard-screen (frame)
+  (with-seeded-random-state (1)
+    (let* ((world (make-world :scene :winter :width 80 :height 24))
+           (screen (cl-tty-kit:make-screen 80 24))
+           (scene (floor frame 2))
+           (tick (+ (* scene 550) (if (oddp frame) 275 0)))
+           (weather (nth scene '(:clear :clear :snow :snow :blizzard :clear)))
+           (level (nth frame '(0 1 0 0 0 1 1 2 2 3 3 3))))
+      (setf (cl-asciiquarium::world-weather-at world) 10000)
+      (advance-winter-ticks world tick)
+      (cl-asciiquarium::world-change-weather world weather)
+      (unless (eq weather :clear) (cl-asciiquarium::advance-winter world))
+      (setf (cl-asciiquarium::world-snow-level world) level
+            (cl-asciiquarium::creature-frame-index (cl-asciiquarium::snow-controller world)) level)
+      (cl-asciiquarium::world-refresh-hud world)
+      (cl-asciiquarium::%drop-creature-kinds world '(:snow-sheet :snow-controller))
+      (cl-asciiquarium:draw-world screen world)
+      screen)))
+
+(defun winter-storyboard-match-count (reference screen)
+  (loop for y below 24 sum
+    (loop for x below 80
+          count (char= (char (nth y reference) x)
+                       (cl-tty-kit:cell-char (cl-tty-kit:screen-cell screen x y))))))
+
+(describe "winter storyboard composition"
+  (it "retains the cell match count in every keyframe"
+    (let ((frames (winter-storyboard-frames))
+          (baseline '(1830 1762 1706 1709 1647 1661 1701 1577 1187 1154 1541 1525)))
+      (loop for reference in frames for minimum in baseline for frame from 0
+            do (expect (>= (winter-storyboard-match-count reference (winter-storyboard-screen frame))
+                           (- minimum 40))
+                       :to-be-truthy))))
+  (it "matches the first frame lake and snowman focal regions"
+    (let ((reference (first (winter-storyboard-frames)))
+          (screen (winter-storyboard-screen 0)))
+      (dolist (region '((9 0 80) (10 0 80) (17 63 68) (18 62 68) (19 61 68) (20 62 69)))
+        (destructuring-bind (y start end) region
+          (loop for x from start below end
+                do (expect (cl-tty-kit:cell-char (cl-tty-kit:screen-cell screen x y))
+                           :to-be (char (nth y reference) x)))))))
+  (it "matches lake and snowman landmarks in every keyframe"
+    (loop for reference in (winter-storyboard-frames) for frame from 0
+          for screen = (winter-storyboard-screen frame)
+          do (dolist (region '((9 54 63) (18 62 68)))
+               (destructuring-bind (y start end) region
+                 (loop for x from start below end
+                       do (expect (cl-tty-kit:cell-char (cl-tty-kit:screen-cell screen x y))
+                                  :to-be (char (nth y reference) x))))))))

@@ -9,6 +9,34 @@
 | 9–10 | Blizzard flakes form longer bands than in the storyboard. | The shorter candidate exceeded the NFR-004 rendering limit in all three measurements below. |
 | 10 | The fisher remains on screen at tick 2475. | FR-007 requires the protagonist of scene 5 to be visible at its midpoint; the storyboard places the fisher indoors by tick 2445. |
 | 11 | The hole has begun freezing at the start of scene 6. | The existing winter boundary test requires the frozen landscape at tick 2750. |
+| 1–12 | Mountain, cloud, bird, smoke and sky details differ in the upper region. | Implementation judgment: the moving sky and actors use reusable sprites and can cover different cells at a keyframe. |
+| 1–12 | Lake markings, fish, skaters and the fisher differ in the lake region. | Implementation judgment: moving actors and water details use independently animated sprites rather than baked-in storyboard cells. |
+| 1–12 | Shore markings and the positions of the hare, fox and snowman differ in the ground region. | Implementation judgment: the moving animals follow continuous paths, and sprites overlay the ground. |
+| 1–12 | Ground texture and snow marks differ in the accumulation region. | Implementation judgment: the shared snow controller uses sparse `*` marks for each depth, while the storyboard varies its ground texture. |
+
+The table below counts unequal cells in the seed 1 render at each storyboard
+tick. Regions use zero-based rows: upper 0–7, lake 8–15, ground 16–19,
+accumulation 20–22, and status 23. Weather particles are included here.
+
+| Keyframe | Upper | Lake | Ground | Accumulation | Status |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 10 | 27 | 8 | 4 | 41 |
+| 2 | 21 | 82 | 23 | 8 | 41 |
+| 3 | 9 | 103 | 33 | 28 | 41 |
+| 4 | 9 | 103 | 30 | 28 | 41 |
+| 5 | 48 | 140 | 36 | 46 | 41 |
+| 6 | 55 | 142 | 47 | 26 | 41 |
+| 7 | 56 | 108 | 41 | 26 | 41 |
+| 8 | 67 | 155 | 68 | 75 | 41 |
+| 9 | 323 | 249 | 121 | 127 | 41 |
+| 10 | 329 | 280 | 109 | 142 | 41 |
+| 11 | 63 | 119 | 56 | 142 | 41 |
+| 12 | 97 | 116 | 41 | 142 | 41 |
+
+For keyframes 9 and 10, respectively 173 and 175 unequal cells contain a
+visible `*` at a position selected by the current blizzard band. The other
+688 and 726 unequal cells include the storyboard's particles as well as
+background and actor differences; they cannot all be attributed to the band.
 
 ## Decisions
 
@@ -23,4 +51,3 @@ The ratio of the median Christmas time to the median aquarium time was approxima
 It exceeds the NFR-004 limit of 1.2, so the original predicate remains in use for both winter and Christmas.
 The one-minute load averages observed near the runs ranged from 31.90 to 38.36; the measurements were not taken at low load.
 
-The remaining differences have not yet been classified.
