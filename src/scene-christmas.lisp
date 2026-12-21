@@ -116,9 +116,9 @@
       (make-creature :world world :kind kind
                      :frames (if (eq kind :hat-child)
                                  (list (format nil "  _#.~%  <o)~%\\=====")
-                                       (format nil " _#.~% (o>~% / \\"))
+                                       (format nil "_#.~%(o>~%/ \\"))
                                  (list (format nil "  .-.~%  <o)~%\\=====")
-                                       (format nil " .-.~% (o>~% / \\")))
+                                       (format nil ".-.~%(o>~%/ \\")))
                      :x x :y y :z 3 :policy :none
                      :style (color-style (if (eq kind :hat-child) :red :muted)
                                          :theme (world-theme world))))))
