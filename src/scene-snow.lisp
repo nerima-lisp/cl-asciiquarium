@@ -27,15 +27,16 @@
 (setf (scene-definition-weather-sheet (scene-definition-for :winter)) 'make-snow-weather-sheet
       (scene-definition-weather-sheet (scene-definition-for :christmas)) 'make-snow-weather-sheet)
 
-(defun snow-cover-frames (world)
+(defun snow-cover-frames (world &optional rows)
   (let* ((width (world-width world))
          (height (1- (world-height world)))
          (horizon (floor height 3))
-         (shore (floor (* height 3) 4)))
+         (shore (floor (* height 3) 4))
+         (rows (or rows (list (max 0 (- horizon 2)) (max 0 (1- horizon)) shore (1- height)))))
     (loop for level from 0 to 3
           collect (let ((grid (make-array (list height width) :initial-element #\Space)))
                     (dotimes (x width)
-                      (dolist (y (list (max 0 (- horizon 2)) (max 0 (1- horizon)) shore (1- height)))
+                      (dolist (y rows)
                         (when (< (mod (+ (* 7 x) (* 11 y)) 19) level)
                           (setf (aref grid y x) #\*))))
                     (%grid-text grid)))))
