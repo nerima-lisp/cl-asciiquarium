@@ -181,14 +181,13 @@ probability."
 (defvar *scene-guest-spawners* nil)
 
 (defun maybe-spawn-scene-guest (world)
-  (let ((spawners (cdr (assoc (world-scene world) *scene-guest-spawners*))))
-    (when (and spawners
-               (or (not (eq (world-scene world) :christmas))
-                   (member (world-story-number world) '(5 6))))
+  (let ((spawners (remove-if-not (lambda (row) (member (world-story-number world) (car row)))
+                                 (cdr (assoc (world-scene world) *scene-guest-spawners*)))))
+    (when spawners
       (decf (world-guest-cooldown world))
       (when (<= (world-guest-cooldown world) 0)
-        (funcall (nth (random (length spawners)) spawners) world)
-        (setf (world-guest-cooldown world) (apply #'random-between +guest-cooldown-range+))))))
+        (funcall (cdr (nth (random (length spawners)) spawners)) world)
+        (setf (world-guest-cooldown world) (apply (function random-between) +guest-cooldown-range+))))))
 
 (defun spawn-guest-now (world kind)
   "Create and push into WORLD the CREATURE(s) for guest KIND (:SHIP,

@@ -350,7 +350,7 @@
      (let ((*scene-palette* :christmas))
        (%set-creature-colors creature :style (color-style :far :theme (world-theme world))))))
  (setf *scene-guest-spawners*
-       (acons :christmas (list #'christmas-shooting-star)
+       (acons :christmas (list (cons '(5 6) #'christmas-shooting-star))
               (remove :christmas *scene-guest-spawners* :key #'car)))
  (let ((definition (scene-definition-for :christmas))) (setf (scene-definition-background definition) #'populate-christmas
         (scene-definition-draw definition) #'advance-christmas
