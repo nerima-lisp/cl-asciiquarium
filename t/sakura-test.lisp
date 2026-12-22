@@ -316,8 +316,7 @@
       (when (sakura-test-kind world :sakura-kite) (error "Kite spawned during cooldown")))))
 (progn
 (describe "sakura ambient positions"
-  (it "fixes each path origin and amplitude"
-    (let ((declarations (cdr (assoc :sakura cl-asciiquarium::*scene-ambient*))))
+  (progn (it "fixes each path origin and amplitude" (let ((declarations (cdr (assoc :sakura cl-asciiquarium::*scene-ambient*))))
       (dolist (row '((:ambient-sakura-walker-a 1 8 1 0)
                      (:ambient-sakura-walker-b 2 9 1 103) (:ambient-sakura-walker-c 3 10 1 430)
                      (:ambient-sakura-bridge 4 5 1 0)
@@ -332,7 +331,7 @@
                                                (cl-asciiquarium::ambient-y entry)
                                                (cl-asciiquarium::ambient-amplitude entry)
                                                (cl-asciiquarium::ambient-phase entry))))
-            (error "Incorrect path origin ~S" (first row))))))))
+            (error "Incorrect path origin ~S" (first row))))))) (it "keeps the bridge walker visible above every bridge pixel" (dolist (size '((60 18) (70 20) (80 24) (100 30) (200 50))) (let* ((world (make-world :scene :sakura :width (first size) :height (second size))) (declaration (find :ambient-sakura-bridge (cdr (assoc :sakura cl-asciiquarium::*scene-ambient*)) :key #'cl-asciiquarium::ambient-kind)) (bridge (sakura-test-kind world :sakura-bridge-overlay)) (lines (cl-asciiquarium::split-sprite-lines (cl-asciiquarium::creature-art bridge))) (ys nil)) (dotimes (tick 2750) (multiple-value-bind (x y) (cl-asciiquarium::ambient-position declaration tick (first size) (second size)) (pushnew y ys) (let ((line (nth y lines))) (when line (loop for column from x below (+ x 2) when (and (< column (length line)) (char/= (char line column) #\Space)) do (error "Bridge hides walker at ~S tick ~D" size tick)))))) (unless (> (length ys) 1) (error "Bridge walker has no vertical arc at ~S" size)))))))
 (describe "sakura petal curtain bounds"
   (it "keeps the changing curtain smaller than half the screen"
     (dolist (size '((60 18) (80 24) (200 50)))
