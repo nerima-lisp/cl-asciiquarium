@@ -315,6 +315,7 @@
       (setf (cl-asciiquarium::world-guest-cooldown world) 2)
       (cl-asciiquarium::maybe-spawn-scene-guest world)
       (when (sakura-test-kind world :sakura-kite) (error "Kite spawned during cooldown")))))
+(progn
 (describe "sakura ambient positions"
   (it "fixes each path origin and amplitude"
     (let ((declarations (cdr (assoc :sakura cl-asciiquarium::*scene-ambient*))))
@@ -333,5 +334,14 @@
                                                (cl-asciiquarium::ambient-amplitude entry)
                                                (cl-asciiquarium::ambient-phase entry))))
             (error "Incorrect path origin ~S" (first row))))))))
+(describe "sakura petal curtain bounds"
+  (it "keeps the changing curtain smaller than half the screen"
+    (dolist (size '((60 18) (80 24) (200 50)))
+      (let* ((world (make-world :scene :sakura :width (first size) :height (second size)))
+             (curtain (sakura-test-kind world :petal-curtain)))
+        (multiple-value-bind (width height) (cl-asciiquarium::sprite-dimensions (cl-asciiquarium::creature-art curtain))
+          (unless (and (= width (first size)) (< (* 2 height) (second size)))
+            (error "Unexpected curtain bounds ~S at ~S" (list width height) size)))))))
+)
 )
 )

@@ -132,7 +132,7 @@
                     (unless (char= glyph #\Space)
                       (setf (aref grid row column) glyph
                             (aref mask row column) #\g)))))))))))
-  (defun sakura-petals-picture (world grid mask phase) (dotimes (row (max 1 (floor (world-height world) 2))) (dotimes (column (world-width world)) (when (and (not (sakura-weather-masked-p world row column)) (or (not (world-calm-p world)) (evenp row)) (zerop (mod (+ (- column phase) (* row 11)) 23))) (setf (aref grid row column) #\, (aref mask row column) #\m))))))
+  (defun sakura-petals-picture (world grid mask phase) (dotimes (row (array-dimension grid 0)) (dotimes (column (world-width world)) (when (and (not (sakura-weather-masked-p world row column)) (or (not (world-calm-p world)) (evenp row)) (zerop (mod (+ (- column phase) (* row 11)) 23))) (setf (aref grid row column) #\, (aref mask row column) #\m))))))
 
 (defun sakura-lantern-picture (world grid mask lit)
   (loop for x in '(28 34 40 61 67 73)
@@ -160,14 +160,7 @@
   (sakura-put world grid mask 49 13 "::" #\a)
   (sakura-put world grid mask 49 14 "::" #\a))
 
-(defun sakura-frames (world count draw)
-  (let ((frames nil) (masks nil))
-    (dotimes (index count)
-      (multiple-value-bind (art mask)
-          (sakura-picture world (lambda (grid roles) (funcall draw grid roles index)))
-        (push art frames)
-        (push mask masks)))
-    (values (nreverse frames) (nreverse masks))))
+(defun sakura-frames (world count draw &optional rows) (let ((frames nil) (masks nil)) (dotimes (index count) (multiple-value-bind (art mask) (sakura-picture world (lambda (grid roles) (funcall draw grid roles index)) rows) (push art frames) (push mask masks))) (values (nreverse frames) (nreverse masks))))
 
 (progn
   (defun sakura-role-styles (world)
@@ -175,7 +168,7 @@
       (setf (cdr (assoc #\b styles)) (background-style (world-theme world)))
       styles))
   (defun sakura-layer (world kind count draw z)
-    (multiple-value-bind (frames masks) (sakura-frames world count draw)
+    (multiple-value-bind (frames masks) (sakura-frames world count draw (and (eq kind :petal-curtain) (max 1 (floor (1- (world-height world)) 2))))
       (when (eq kind :sakura-background)
         (setf masks (mapcar (lambda (mask) (substitute #\b #\Space mask)) masks)))
       (make-creature :world world :kind kind :frames frames :masks masks

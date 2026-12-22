@@ -265,7 +265,8 @@ return the total UTF-8 bytes those frames write to the terminal."
                    (cl-asciiquarium:world-advance world)
                    (cl-asciiquarium:render-frame renderer world :stream stream)))))
         (cl-asciiquarium:shutdown-renderer renderer))))
-  (let ((snow-ratios nil) (blizzard-ratios nil))
+  (progn
+(let ((snow-ratios nil) (blizzard-ratios nil))
     (dotimes (sample 5)
       (let* ((seed (+ 4242 sample))
              (aquarium (benchmark-seasonal-sample :aquarium :storm seed))
@@ -292,7 +293,21 @@ return the total UTF-8 bytes those frames write to the terminal."
   (format t "~&Winter snow / aquarium storm: ~{~,6F~^, ~}; median ~,6F~%" snow-ratios (%median snow-ratios))
   (format t "Winter blizzard / aquarium storm: ~{~,6F~^, ~}; median ~,6F~%" blizzard-ratios (%median blizzard-ratios))
   (unless (and (<= (%median snow-ratios) 1.2) (<= (%median blizzard-ratios) 1.2))
-    (error "Winter rendering exceeds the 1.2x budget"))))
+    (error "Winter rendering exceeds the 1.2x budget")))
+(let ((ratios (list (cons :clear nil) (cons :rain nil) (cons :storm nil))))
+  (dotimes (sample 5)
+    (dolist (entry ratios)
+      (let* ((seed (+ 4242 sample))
+             (baseline (benchmark-seasonal-sample :aquarium :storm seed))
+             (sakura (benchmark-seasonal-sample :sakura (car entry) seed)))
+        (push (/ sakura baseline) (cdr entry)))))
+  (dolist (entry ratios)
+    (format t "~&Sakura ~A / aquarium storm: ~{~,6F~^, ~}; median ~,6F~%"
+            (car entry) (cdr entry) (%median (cdr entry))))
+  (dolist (entry ratios)
+    (unless (<= (%median (cdr entry)) 1.2)
+      (error "Sakura ~A exceeds the 1.2x budget" (car entry)))))
+))
 
 
 
