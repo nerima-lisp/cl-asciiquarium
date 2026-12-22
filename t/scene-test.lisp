@@ -129,7 +129,7 @@
   (it "uses the storyboard background colors for all three scenes and dayparts"
     (dolist (case '((:christmas ((20 40 56) (33 27 50) (12 18 38)))
                     (:winter ((20 40 56) (33 27 50) (12 18 38)))
-                    (:sakura ((19 32 42) (26 22 38) (10 12 22)))))
+                    (:sakura ((20 40 56) (33 27 50) (12 18 38)))))
       (let ((scene (first case)))
         (expect (mapcar (lambda (theme) (cl-asciiquarium::scene-palette-color scene theme :bg))
                         '(:coral :abyss :moonlight))
@@ -200,7 +200,7 @@
             (expect (<= (length (remove-duplicates
                                  (loop for (role color) on entries by #'cddr collect color)
                                  :test #'equal))
-                        (if (eq name :sakura) 10 18))
+                        18)
                     :to-be-truthy))))))
   (it "changes automatic time at the correct story boundaries"
     (let ((world (make-world :scene :winter)))

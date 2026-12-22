@@ -33,6 +33,35 @@
                 do (expect (color role) :to-be-truthy)
                    (expect (>= (scene-color-contrast (color role) (color :bg)) 2.5d0)
                            :to-be-truthy))))))
+  (it "keeps every sakura role readable on every time-of-day background"
+    (dolist (theme '(:coral :abyss :moonlight))
+      (flet ((color (role) (cl-asciiquarium::scene-palette-color :sakura theme role)))
+        (loop for (nil role) in cl-asciiquarium::+sakura-roles+
+              unless (eq role :bg)
+                do (expect (>= (scene-color-contrast (color role) (color :bg)) 2.5d0)
+                           :to-be-truthy)))))
+  (it "keeps sakura particles and rain below every focal color"
+    (dolist (theme '(:coral :abyss :moonlight))
+      (flet ((light (role)
+               (scene-color-luminance
+                (cl-asciiquarium::scene-palette-color :sakura theme role))))
+        (dolist (dim '(:particle :rain))
+          (dolist (focal '(:sakura :person :window))
+            (expect (< (light dim) (light focal)) :to-be-truthy)))
+        (expect (< (light :particle) (light :rain)) :to-be-truthy))))
+  (it "draws sakura with several role colors and at most eighteen colors"
+    (let ((cl-asciiquarium::*color-mode* :truecolor))
+      (dolist (weather '(:clear :rain :storm))
+        (let ((world (make-world :scene :sakura :width 80 :height 24))
+              (screen (make-screen 80 24)))
+          (cl-asciiquarium::world-change-weather world weather)
+          (setf (cl-asciiquarium::world-weather-at world) 100000)
+          (dotimes (tick 3300)
+            (world-advance world)
+            (when (= (mod tick 550) 275)
+              (draw-world screen world)
+              (let ((count (length (scene-color-frame-colors screen 80 24))))
+                (expect (<= 10 count 18) :to-be-truthy))))))))
   (it "keeps particles below the focal color and water below people and animals"
     (dolist (scene '(:christmas :winter))
       (dolist (theme '(:coral :abyss :moonlight))

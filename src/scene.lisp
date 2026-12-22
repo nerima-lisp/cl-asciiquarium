@@ -32,15 +32,16 @@
       :particle (83 103 121) :ground (182 217 239) :bridge (244 124 102)
       :moon (255 240 170)))
   (defparameter +land-backgrounds+ '((20 40 56) (33 27 50) (12 18 38)))
-  (defun make-land-palettes (day dusk night aliases)
+  (defun make-land-palettes (day dusk night aliases &key (excluded '(:sakura :bridge)) extra)
     (apply #'make-ground-palettes
            (loop for (muted accent) in (list day dusk night)
                  for bg in +land-backgrounds+
                  collect (let ((roles (list* :bg bg :hudbg '(37 53 71) :fg '(221 234 244)
                                              :muted muted :accent accent
-                                             (loop for (role color) on +scene-role-colors+ by #'cddr
-                                                   unless (member role '(:sakura :bridge))
-                                                     nconc (list role color)))))
+                                             (append (loop for (role color) on +scene-role-colors+ by #'cddr
+                                                           unless (member role excluded)
+                                                             nconc (list role color))
+                                                     extra))))
                            (append roles
                                    (loop for (alias role) on aliases by #'cddr
                                          nconc (list alias (getf roles role))))))))
@@ -71,10 +72,13 @@
                           :background 'populate-scene-background :draw 'scene-no-advance
                           :status 'hud-sprite :guest 'scene-no-guest :state :snow)
    (make-scene-definition :name :sakura :public-kinds '(:sakura-tree :petal-curtain :petal-raft :duck-family :koi :lantern) :weather '(:clear :rain :storm)
-                          :palettes (make-ground-palettes
-                                     '(:bg (19 32 42) :hudbg (27 44 56) :fg (238 242 244) :muted (127 151 160) :water (79 163 184) :petal (244 198 214) :accent (255 127 174) :live (255 194 102) :grass (111 148 121) :wood (176 100 94))
-                                     '(:bg (26 22 38) :hudbg (37 31 53) :fg (236 226 236) :muted (140 129 158) :water (116 128 186) :petal (230 178 198) :accent (247 138 171) :live (255 170 92) :grass (108 125 116) :wood (163 92 102))
-                                     '(:bg (10 12 22) :hudbg (19 24 48) :fg (220 226 239) :muted (95 104 138) :water (77 98 146) :petal (199 161 187) :accent (255 158 196) :live (255 178 79) :grass (63 89 83) :wood (122 70 82)))
+                          :palettes (make-land-palettes
+                                     '((127 151 160) (255 100 165))
+                                     '((140 129 158) (255 100 165))
+                                     '((95 104 138) (255 100 165))
+                                     '(:live :window)
+                                     :excluded '(:mountain :cloud :ground)
+                                     :extra '(:wood (176 100 94) :rain (80 150 255) :rainbg (48 74 104)))
                           :ascii '+ascii-substitutions+ :weather-sheet 'make-weather-sheet :lightning t
                           :background 'populate-scene-background :draw 'scene-no-advance
                           :status 'hud-sprite :guest 'scene-no-guest)))

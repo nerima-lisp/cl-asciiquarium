@@ -8,7 +8,7 @@
                (member path '(:one-way :lap :round-trip :sine :arc :frames))
                (realp speed) (integerp period) (plusp period)
                (integerp phase) (every (lambda (scene) (member scene '(1 2 3 4 5 6))) scenes)
-               (member role '(:muted :far :snowdim :cloud :person :window :water)) (consp frames)
+               (member role '(:muted :far :snowdim :cloud :person :window :water :wall)) (consp frames)
                (every #'stringp frames) (realp x) (realp y)
                (realp amplitude) (not (minusp amplitude)) (or (null frame-selector) (functionp frame-selector)) (or (null position-selector) (functionp position-selector))
                (and (integerp start-phase) (or (null start-scene) (member start-scene scenes))) (<= 0 start-phase 549))

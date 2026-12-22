@@ -1,6 +1,37 @@
 (in-package #:cl-asciiquarium)
 
-(defparameter +sakura-roles+ (quote ((#\p :petal) (#\w :wood) (#\a :water) (#\g :grass) (#\m :muted) (#\l :live) (#\f :fg) (#\b :bg))))
+(defparameter +sakura-roles+
+  '((#\p :sakura) (#\w :wood) (#\a :water) (#\g :forest) (#\m :muted) (#\l :window)
+    (#\f :moon) (#\b :bg) (#\r :roof) (#\h :wall) (#\k :bridge) (#\s :particle)
+    (#\q :person))
+  "Mask characters of the sakura art, and the palette role each one paints.")
+
+(defparameter +sakura-pond-rows+
+  '("-     -   -       -    -     -   -       -    -     -   -       -    -     -   -"
+    "                                       .                                        "
+    "                                                                                "
+    "                               . ...·  .·. ...·. . .   .   ··.... .,_           "
+    ".   Y Y  .  ~.   .    .  ~.   .    .  ~.   .    .  ~.   .    .  ~.(o >    .  ~. "
+    "                                _^_    .·   ·  ·..  · . · .   · .. )(           "
+    "                -     -   -   ./___\\.  -     -   -       -    -    ||   -   Y   "
+    "                                |o|     (__) . ·..·. .·. .    .             / / "
+    "  '  ,    .   \"   ,  '     ,    |_|,    .   \"(__)  '     ,    '  ,    .   \"   , "
+    "  \"  '   ,    .   ,  '   \"  ,  _|_|_'   ,    .   , (__) \"  ,    \"  '   ,    .   "
+    "  ,    .  '   ,   \" .   ,  '   \"  ,    .  '   ,   \" .   ,  '   \"  ,    .  '   , "))
+
+(defparameter +sakura-pond-mask-rows+
+  '("a     a   a       a    a     a   a       a    a     a   a       a    a     a   a"
+    "                                       a                                        "
+    "                                                                                "
+    "                               a aaaa  aaa aaaaa a a   a   aaaaaa aaa           "
+    "a   g g  a  aa   a    a  aa   a    a  aa   a    a  aa   a    a  aaqq q    a  aa "
+    "                                hhh    aa   a  aaa  a a a a   a aa qq           "
+    "                a     a   a   hhhhhhh  a     a   a       a    a    qq   a   g   "
+    "                                hlh     gggg g ggggg ggg g    g             g g "
+    "  g  g    g   g   g  g     g    hhhg    g   ggggg  g     g    g  g    g   g   g "
+    "  g  g   g    g   g  g   g  g  hhhhhg   g    g   g gggg g  g    g  g   g    g   "
+    "  g    g  g   g   g g   g  g   g  g    g  g   g   g g   g  g   g  g    g  g   g ")
+  "The role of each glyph of +SAKURA-POND-ROWS+.")
 
 (defparameter +sakura-bridge-rows+
   '((11 5 "_________") (7 6 "___/.        \\___") (4 7 "__/     _.-~~-._    \\__")
@@ -81,17 +112,19 @@
        (not (sakura-lantern-cell-p width height x y))))
 
 (defun sakura-bridge-track (width height)
-  "Positions (X . Y) of the two-cell walker, left to right: each stands on the
-highest visible bridge cell of its column that hides nothing."
-  (let ((right (min (- width 2)
+  "Positions (X . Y) of the walker's top left cell, left to right: its head is
+one cell at X+1, its three-cell body stands on the highest visible bridge cells
+below it, and neither hides anything."
+  (let ((right (min (- width 3)
                     (loop for (start nil text) in +sakura-bridge-rows+
                           maximize (+ (floor (* start width) 80) (1- (length text)))))))
     (loop for x from 0 to right
-          for y = (loop for y from 0 below (1- height)
-                        when (and (sakura-bridge-clear-p width height x y)
-                                  (sakura-bridge-clear-p width height (1+ x) y)
-                                  (or (sakura-bridge-support-p width height x (1+ y))
-                                      (sakura-bridge-support-p width height (1+ x) (1+ y))))
+          for y = (loop for y from 0 below (- height 2)
+                        when (and (sakura-bridge-clear-p width height (1+ x) y)
+                                  (loop for column from x to (+ x 2)
+                                        always (sakura-bridge-clear-p width height column (1+ y)))
+                                  (loop for column from x to (+ x 2)
+                                        thereis (sakura-bridge-support-p width height column (+ y 2))))
                           return y)
           when y collect (cons x y))))
 
@@ -114,10 +147,12 @@ highest visible bridge cell of its column that hides nothing."
   (when (< -1 y (array-dimension grid 0))
     (loop for character across text
           for column from x
+          for index from 0
           when (and (< -1 column (array-dimension grid 1))
                     (char/= character #\Space))
             do (setf (aref grid y column) character
-                     (aref mask y column) role))))
+                     (aref mask y column)
+                     (if (characterp role) role (char role index))))))
 
 (defun sakura-at (world x y)
   (values (floor (* x (world-width world)) 80)
@@ -131,18 +166,7 @@ highest visible bridge cell of its column that hides nothing."
 
 (defun sakura-background (world grid mask sway)
   (let ((width (world-width world))
-        (height (1- (world-height world)))
-        (pond '("-     -   -       -    -     -   -       -    -     -   -       -    -     -   -"
-          "                                       .                                        "
-          "                                                                                "
-          "                               . ...·  .·. ...·. . .   .   ··.... .,_           "
-          ".   Y Y  .  ~.   .    .  ~.   .    .  ~.   .    .  ~.   .    .  ~.(o >    .  ~. "
-          "                                _^_    .·   ·  ·..  · . · .   · .. )(           "
-          "                -     -   -   ./___\\.  -     -   -       -    -    ||   -   Y   "
-          "                                |o|     (__) . ·..·. .·. .    .             / / "
-          "  '  ,    .   \"   ,  '     ,    |_|,    .   \"(__)  '     ,    '  ,    .   \"   , "
-          "  \"  '   ,    .   ,  '   \"  ,  _|_|_'   ,    .   , (__) \"  ,    \"  '   ,    .   "
-          "  ,    .  '   ,   \" .   ,  '   \"  ,    .  '   ,   \" .   ,  '   \"  ,    .  '   , ")))
+        (height (1- (world-height world))))
     (dotimes (row height)
       (let ((waterline (floor (* 11 height) 23)))
         (cond ((= row waterline)
@@ -151,25 +175,36 @@ highest visible bridge cell of its column that hides nothing."
                        (aref mask row column) #\a)))
               ((> row waterline)
                (let* ((y (max 12 (floor (* row 23) height)))
-                      (line (nth (- y 12) pond)))
+                      (line (nth (- y 12) +sakura-pond-rows+))
+                      (roles (nth (- y 12) +sakura-pond-mask-rows+)))
                  (dotimes (column width)
                    (let* ((x (floor (* column 80) width))
                           (glyph (char line x)))
                      (unless (char= glyph #\Space)
                        (setf (aref grid row column) glyph
-                             (aref mask row column) (if (< y 19) #\a #\g))))))))))
-    (dolist (row (append +sakura-branch-rows+ +sakura-bridge-rows+ '((71 6 "____") (69 7 "_/    \\_")))) (if (< (second row) 4) (sakura-point grid mask (+ (floor (* (first row) width) 80) (case sway (1 1) (2 -1) (otherwise 0))) (second row) (third row) #\m) (sakura-put world grid mask (first row) (second row) (third row) #\m))))
-  (sakura-put world grid mask 69 8 "/ ...    \\ " #\m)
+                             (aref mask row column) (char roles x))))))))))
+    (loop for (start row text) in +sakura-branch-rows+
+          do (sakura-point grid mask
+                           (+ (floor (* start width) 80) (case sway (1 1) (2 -1) (otherwise 0)))
+                           row text
+                           (map 'string (lambda (glyph) (if (char= glyph #\*) #\p #\w)) text)))
+    (loop for (start row text) in +sakura-bridge-rows+
+          do (sakura-put world grid mask start row text #\k)))
+  (sakura-put world grid mask 71 6 "____" #\r)
+  (sakura-put world grid mask 69 7 "_/    \\_" #\r)
+  (sakura-put world grid mask 69 8 "/ ...    \\ " "h lll    h  ")
   (multiple-value-bind (ignored row) (sakura-at world 0 10)
     (declare (ignore ignored))
     (let ((line ",  '   \" -            -   \" |   , |'   \"| ,    /|||)\\ ,   \" |   , |'   \"| ,    .")
           (width (world-width world)))
       (dotimes (column width)
-        (let ((glyph (char line (floor (* column 80) width))))
+        (let* ((x (floor (* column 80) width))
+               (glyph (char line x)))
           (unless (or (char= glyph #\Space)
                       (and (< width 80) (find glyph "',\"")))
             (setf (aref grid row column) glyph
-                  (aref mask row column) #\m)))))))
+                  (aref mask row column)
+                  (if (and (<= 46 x 53) (find glyph "/|\\()")) #\w #\g))))))))
 
 (defun sakura-tree-picture (world grid mask bloom)
   (let ((width (world-width world))
@@ -208,7 +243,7 @@ highest visible bridge cell of its column that hides nothing."
                     (unless (char= glyph #\Space)
                       (setf (aref grid row column) glyph
                             (aref mask row column) #\g)))))))))))
-  (defun sakura-petals-picture (world grid mask phase) (dotimes (row (array-dimension grid 0)) (dotimes (column (world-width world)) (when (and (not (sakura-weather-masked-p world row column)) (or (not (world-calm-p world)) (evenp row)) (zerop (mod (+ (- column phase) (* row 11)) 23))) (setf (aref grid row column) #\, (aref mask row column) #\m))))))
+  (defun sakura-petals-picture (world grid mask phase) (dotimes (row (array-dimension grid 0)) (dotimes (column (world-width world)) (when (and (not (sakura-weather-masked-p world row column)) (or (not (world-calm-p world)) (evenp row)) (zerop (mod (+ (- column phase) (* row 11)) 23))) (setf (aref grid row column) #\, (aref mask row column) #\s))))))
 
 (defun sakura-lantern-picture (world grid mask lit)
   (loop for x in +sakura-lantern-columns+
@@ -255,7 +290,7 @@ highest visible bridge cell of its column that hides nothing."
 (defun sakura-actor (world kind &optional guest) (let ((*scene-palette* :sakura)) (let* ((art (ecase kind
                 (:duck-family (format nil "o>  o>  o>    _o>~%(_  (_  (_   (___/"))
                 (:koi ">=((°>")))
-         (mask (%glyph-mask art #\l)))
+         (mask (%glyph-mask art #\q)))
     (make-creature :world world :kind kind :frames (list art) :masks (list mask)
                    :role-styles (%resolve-roles (world-theme world) +sakura-roles+)
                    :data (list :roles +sakura-roles+ :guest guest
@@ -364,7 +399,7 @@ highest visible bridge cell of its column that hides nothing."
       (add :sakura-background 3 (lambda (grid mask index)
                              (sakura-background world grid mask index)) 0)
       (progn
-        (progn (add :sakura-tree 3 (lambda (grid mask index) (sakura-tree-picture world grid mask index)) 3) (add :sakura-bridge-overlay 1 (lambda (grid mask index) (declare (ignore index)) (dolist (row +sakura-bridge-rows+) (sakura-put world grid mask (first row) (second row) (third row) #\m))) 0))
+        (progn (add :sakura-tree 3 (lambda (grid mask index) (sakura-tree-picture world grid mask index)) 3) (add :sakura-bridge-overlay 1 (lambda (grid mask index) (declare (ignore index)) (dolist (row +sakura-bridge-rows+) (sakura-put world grid mask (first row) (second row) (third row) #\k))) 0))
         (add :sakura-reeds 3 (lambda (grid mask index) (sakura-reeds-picture world grid mask index)) 1))
       (add :petal-curtain 23 (lambda (grid mask index) (sakura-petals-picture world grid mask index)) 1)
       (progn
@@ -376,7 +411,7 @@ highest visible bridge cell of its column that hides nothing."
       (progn
         (add :sakura-moon 5 (lambda (grid mask index) (sakura-moon-picture world grid mask index)) 1)
         (let* ((art (format nil "\\v/~%~%   -v-"))
-               (mask (%glyph-mask art #\m)))
+               (mask (%glyph-mask art #\q)))
           (%add-world-creature world
            (make-creature :world world :kind :sakura-swallows :frames (list art)
                           :masks (list mask) :role-styles (%resolve-roles (world-theme world) +sakura-roles+)
@@ -390,7 +425,7 @@ highest visible bridge cell of its column that hides nothing."
              (left (format nil "<o_    <o  <o  <o~%\\___)   _)  _)  _)")))
         (%add-world-creature world
          (make-creature :world world :kind :sakura-resting-ducks
-                        :frames (list right left) :masks (list (%glyph-mask right #\l) (%glyph-mask left #\l))
+                        :frames (list right left) :masks (list (%glyph-mask right #\q) (%glyph-mask left #\q))
                         :role-styles (%resolve-roles (world-theme world) +sakura-roles+)
                         :data (list :roles +sakura-roles+) :policy :none
                         :x 0 :y (round (* 13 (world-height world)) 24) :dx 0 :dy 0 :z 5)))
@@ -405,6 +440,19 @@ highest visible bridge cell of its column that hides nothing."
   world)
 
 (progn (dolist (kind +sakura-managed-kinds+) (register-creature-restyler kind (function restyle-decor))) (register-creature-restyler :sakura-background (lambda (world creature) (let ((*scene-palette* :sakura)) (%set-creature-colors creature :style (color-style :fg :theme (world-theme world)) :role-styles (sakura-role-styles world))))))
+
+(defparameter +sakura-walker-frames+
+  (list (format nil " o~%/|\\") (format nil " o~%/|*"))
+  "A person by day, and holding a lantern at night.")
+
+(defparameter +sakura-bridge-walker-frames+
+  (list (format nil " o~%/|\\") (format nil " o~%/| ")))
+
+(defparameter +sakura-butterfly-frames+
+  (list (format nil "(\\\"/)~%(/^\\)") (format nil "{\\\"/}~%{/^\\}")))
+
+(defparameter +sakura-boat-frames+
+  (list (format nil "  |\\~%  |_\\~%\\___/")))
 
 (progn
   (defun sakura-weather-masked-p (world row column) (let ((x (floor (* column 80) (world-width world))) (y (floor (* row 23) (1- (world-height world))))) (or (and (<= 28 x 74) (<= y 10)) (and (<= 34 x 52) (<= 11 y 15)) (and (< x 13) (<= 16 y 20)))))
@@ -427,11 +475,11 @@ highest visible bridge cell of its column that hides nothing."
          world (if (eq weather :rain) :rain-sheet :storm-sheet)
          (list :sakura-weather weather (world-width world) (world-height world) (world-calm-p world))
          (lambda () (sakura-weather-frames world weather))
-         '((#\m :muted)) :z 1 :frame-period (if (world-calm-p world) 6 3)))))
+         '((#\m :rain :rainbg)) :z 1 :frame-period (if (world-calm-p world) 6 3)))))
   (setf *scene-ambient*
         (acons :sakura
-               (list (make-ambient :kind :ambient-sakura-walker-a :frame-selector (lambda (world ambient frame) (declare (ignore ambient frame)) (if (>= (world-story-number world) 5) 1 0)) :layer :far :z 2 :path :lap :period 740 :x 1 :y 10 :role :muted :frames (quote ("o/" "o*")) :small-p t :reference-p t) (make-ambient :kind :ambient-sakura-walker-b :frame-selector (lambda (world ambient frame) (declare (ignore ambient frame)) (if (>= (world-story-number world) 5) 1 0)) :layer :far :z 2 :path :lap :period 860 :phase 103 :x 2 :y 10 :role :muted :frames (quote ("o/" "o*")) :small-p t :reference-p t) (make-ambient :kind :ambient-sakura-walker-c :frame-selector (lambda (world ambient frame) (declare (ignore ambient frame)) (if (>= (world-story-number world) 5) 1 0)) :layer :far :z 2 :path :lap :period 940 :phase 430 :x 3 :y 10 :role :muted :frames '("o/" "o*") :small-p t :reference-p t) (make-ambient :kind :ambient-sakura-bridge :position-selector #'sakura-bridge-position :layer :middle :path :arc :speed 1 :period 600 :x 0 :y 5 :amplitude 1 :role :muted :frames (quote ("o/" "o\\")) :scenes (quote (1 2 3 4 5)) :small-p t :reference-p t) (make-ambient :kind :ambient-sakura-koi-a :layer :near :path :sine :speed 2 :period 260 :x 14 :y 15 :amplitude 1 :role :muted :frames '("><>" "<><") :small-p t :reference-p t) (make-ambient :kind :ambient-sakura-koi-b :layer :near :path :sine :speed 2 :period 340 :phase 91 :x 30 :y 15 :amplitude 1 :role :muted :frames '("><>" "<><") :small-p t :reference-p t) (make-ambient :kind :ambient-sakura-koi-c :layer :near :path :sine :speed 2 :period 380 :phase 57 :x 4 :y 15 :amplitude 1 :role :muted :frames '("><>" "<><") :small-p t :reference-p t) (make-ambient :kind :ambient-sakura-butterfly :layer :near :path :sine :speed 3 :period 211 :x 2 :y 4 :amplitude 1 :role :muted :frames '("x" "+") :scenes '(1 2 3) :small-p t :reference-p t)
-                (make-ambient :kind :ambient-sakura-boat :layer :middle :path :one-way :wrap-p t :speed 1/2 :period 2400 :x 15 :y 18 :role :muted :frames '("o*_/") :scenes '(3 4 5 6) :small-p t :reference-p t))
+               (list (make-ambient :kind :ambient-sakura-walker-a :frame-selector (lambda (world ambient frame) (declare (ignore ambient frame)) (if (>= (world-story-number world) 5) 1 0)) :layer :far :z 2 :path :lap :period 740 :x 1 :y 10 :role :person :frames +sakura-walker-frames+ :small-p t :reference-p t) (make-ambient :kind :ambient-sakura-walker-b :frame-selector (lambda (world ambient frame) (declare (ignore ambient frame)) (if (>= (world-story-number world) 5) 1 0)) :layer :far :z 2 :path :lap :period 860 :phase 103 :x 2 :y 10 :role :person :frames +sakura-walker-frames+ :small-p t :reference-p t) (make-ambient :kind :ambient-sakura-walker-c :frame-selector (lambda (world ambient frame) (declare (ignore ambient frame)) (if (>= (world-story-number world) 5) 1 0)) :layer :far :z 2 :path :lap :period 940 :phase 430 :x 3 :y 10 :role :person :frames +sakura-walker-frames+ :small-p t :reference-p t) (make-ambient :kind :ambient-sakura-bridge :position-selector #'sakura-bridge-position :layer :middle :path :arc :speed 1 :period 600 :x 0 :y 5 :amplitude 1 :role :person :frames +sakura-bridge-walker-frames+ :scenes (quote (1 2 3 4 5)) :small-p t :reference-p t) (make-ambient :kind :ambient-sakura-koi-a :layer :near :path :sine :speed 2 :period 260 :x 14 :y 15 :amplitude 1 :role :person :frames '("><>" "<><") :small-p t :reference-p t) (make-ambient :kind :ambient-sakura-koi-b :layer :near :path :sine :speed 2 :period 340 :phase 91 :x 30 :y 15 :amplitude 1 :role :person :frames '("><>" "<><") :small-p t :reference-p t) (make-ambient :kind :ambient-sakura-koi-c :layer :near :path :sine :speed 2 :period 380 :phase 57 :x 4 :y 15 :amplitude 1 :role :person :frames '("><>" "<><") :small-p t :reference-p t) (make-ambient :kind :ambient-sakura-butterfly :layer :near :path :sine :speed 3 :period 140 :x 2 :y 19 :amplitude 1 :role :person :frames +sakura-butterfly-frames+ :scenes '(1 2 3) :reference-p t)
+                (make-ambient :kind :ambient-sakura-boat :layer :middle :path :one-way :wrap-p t :speed 1/2 :period 2400 :x 15 :y 16 :role :wall :frames +sakura-boat-frames+ :scenes '(3 4 5 6) :reference-p t))
                (remove :sakura *scene-ambient* :key #'car)))
   (progn
   (defun sakura-kite (world)
