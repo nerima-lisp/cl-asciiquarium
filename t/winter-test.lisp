@@ -340,6 +340,19 @@
 (describe "winter ambient declaration contract"
   (it "fixes the six table columns and positions"
     (check-winter-ambient-contract))
+  (it "restores winter registrations on reload without changing other scenes"
+    (let* ((cl-asciiquarium::*scene-ambient*
+             (acons :winter nil (remove :winter cl-asciiquarium::*scene-ambient* :key #'car)))
+           (cl-asciiquarium::+winter-reference-ground+ nil)
+           (other-scenes (cdr cl-asciiquarium::*scene-ambient*))
+           (component (asdf:find-component (asdf:find-system "cl-asciiquarium")
+                                           "scene-winter-data"))
+           (compiled (first (asdf:output-files (asdf:make-operation 'asdf:compile-op)
+                                               component))))
+      (load compiled)
+      (check-winter-ambient-contract)
+      (expect (count :winter cl-asciiquarium::*scene-ambient* :key #'car) :to-be 1)
+      (expect (cdr cl-asciiquarium::*scene-ambient*) :to-equal other-scenes)))
   (it "rejects changes to each declaration field"
     (let* ((original (cdr (assoc :winter cl-asciiquarium::*scene-ambient*)))
            (mutations
