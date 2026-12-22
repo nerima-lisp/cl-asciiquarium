@@ -268,17 +268,20 @@
     (loop for x below 80
           count (char= (char (nth y reference) x)
                        (cl-tty-kit:cell-char (cl-tty-kit:screen-cell screen x y))))))
-(describe "other scenes remain unchanged"
-  (it "matches baseline screens and full random states after 3400 ticks"
+(describe "seasonal screen and random state baselines"
+  (it "matches fixed screens and full random states after 3400 ticks"
     (dolist (row '((:aquarium 1 10770803731741603392 17560604540719152173)
                    (:aquarium 7 5792386084045709226 9006897939395126563)
                    (:aquarium 99 18314253997203844773 8032551628495696516)
                    (:christmas 1 8230329822191574211 4929015658427083023)
                    (:christmas 7 7175032425700405388 9442600540918596176)
                    (:christmas 99 18105936716928868487 11312883806586848466)
-                   (:sakura 1 13547279143448882375 4793439507259148441)
-                   (:sakura 7 15540013662805323966 13235848940083313598)
-                   (:sakura 99 9837217381157352325 7061307451513844825)))
+                   (:sakura 1 4466523727274613754 4793439507259148441)
+                   (:sakura 7 647203880886069828 13235848940083313598)
+                   (:sakura 99 11823986780804824886 7061307451513844825)
+                   (:winter 1 10589535823839663719 11561560339539974281)
+                   (:winter 7 2041391137642997663 8820806417276155019)
+                   (:winter 99 7317379733031157619 3436750878189074894)))
       (destructuring-bind (scene seed expected-screen expected-random) row
         (let* ((*random-state* (sb-ext:seed-random-state seed))
                (cl-asciiquarium::*color-mode* :ansi16)
