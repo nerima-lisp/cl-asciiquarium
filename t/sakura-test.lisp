@@ -264,10 +264,10 @@
 (progn
 (describe "sakura rich scene contracts"
   (progn (it "fixes the ambient declarations" (let ((rows '((:ambient-sakura-walker-a :far :one-way 1/2 740 (1 2 3 4 5 6) :muted)
-                  (:ambient-sakura-walker-b :far :one-way 1/2 860 (1 2 3 4 5 6) :muted)
+                  (:ambient-sakura-walker-b :far :one-way 1/2 860 (1 2 3 4 5 6) :muted) (:ambient-sakura-walker-c :far :one-way 1/2 940 (1 2 3 4 5 6) :muted)
                   (:ambient-sakura-bridge :middle :arc 1 397 (1 2 3 4 5) :muted)
-                  (:ambient-sakura-koi-a :near :sine 1 260 (1 2 3 4 5 6) :muted)
-                  (:ambient-sakura-koi-b :near :sine 1 340 (1 2 3 4 5 6) :muted)
+                  (:ambient-sakura-koi-a :near :sine 2 260 (1 2 3 4 5 6) :muted)
+                  (:ambient-sakura-koi-b :near :sine 2 340 (1 2 3 4 5 6) :muted) (:ambient-sakura-koi-c :near :sine 2 380 (1 2 3 4 5 6) :muted)
                   (:ambient-sakura-butterfly :near :sine 3 211 (1 2 3) :muted)
                   (:ambient-sakura-boat :middle :one-way 1/2 2400 (3 4 5 6) :muted)
                   (:ambient-sakura-branch :near :frames 0 19 (1 2 3 4 5 6) :muted)))
@@ -279,7 +279,7 @@
                    (list (cl-asciiquarium::ambient-layer entry) (cl-asciiquarium::ambient-path entry)
                          (cl-asciiquarium::ambient-speed entry) (cl-asciiquarium::ambient-period entry)
                          (cl-asciiquarium::ambient-scenes entry) (cl-asciiquarium::ambient-role entry))))
-            (error "Incorrect declaration ~S" (first row))))))) (it "switches lanterns at night and accelerates branches in wind" (let ((world (sakura-test-world))) (flet ((at (elapsed) (setf (cl-asciiquarium::world-story-start world) (- elapsed)) (cl-asciiquarium::advance-ambient world))) (at 9) (unless (= 0 (cl-asciiquarium::creature-frame-index (sakura-test-kind world :ambient-sakura-branch))) (error "Branch advanced too early")) (cl-asciiquarium::world-change-weather world :storm) (at 9) (unless (= 1 (cl-asciiquarium::creature-frame-index (sakura-test-kind world :ambient-sakura-branch))) (error "Storm did not accelerate branch")) (cl-asciiquarium::world-change-weather world :clear) (at 1134) (unless (= 0 (cl-asciiquarium::creature-frame-index (sakura-test-kind world :ambient-sakura-branch))) (error "Scene three did not accelerate branch")) (at 1650) (dolist (kind '(:ambient-sakura-walker-a :ambient-sakura-walker-b)) (unless (= 1 (cl-asciiquarium::creature-frame-index (sakura-test-kind world kind))) (error "Missing nighttime lantern: ~S" kind))) (at 1) (dolist (kind '(:ambient-sakura-walker-a :ambient-sakura-walker-b)) (unless (= 0 (cl-asciiquarium::creature-frame-index (sakura-test-kind world kind))) (error "Lantern visible by day: ~S" kind)))))))
+            (error "Incorrect declaration ~S" (first row))))))) (it "switches lanterns at night and accelerates branches in wind" (let ((world (sakura-test-world))) (flet ((at (elapsed) (setf (cl-asciiquarium::world-story-start world) (- elapsed)) (cl-asciiquarium::advance-ambient world))) (at 9) (unless (= 0 (cl-asciiquarium::creature-frame-index (sakura-test-kind world :ambient-sakura-branch))) (error "Branch advanced too early")) (cl-asciiquarium::world-change-weather world :storm) (at 9) (unless (= 1 (cl-asciiquarium::creature-frame-index (sakura-test-kind world :ambient-sakura-branch))) (error "Storm did not accelerate branch")) (cl-asciiquarium::world-change-weather world :clear) (at 1134) (unless (= 0 (cl-asciiquarium::creature-frame-index (sakura-test-kind world :ambient-sakura-branch))) (error "Scene three did not accelerate branch")) (at 1650) (dolist (kind '(:ambient-sakura-walker-a :ambient-sakura-walker-b :ambient-sakura-walker-c)) (unless (= 1 (cl-asciiquarium::creature-frame-index (sakura-test-kind world kind))) (error "Missing nighttime lantern: ~S" kind))) (at 1) (dolist (kind '(:ambient-sakura-walker-a :ambient-sakura-walker-b :ambient-sakura-walker-c)) (unless (= 0 (cl-asciiquarium::creature-frame-index (sakura-test-kind world kind))) (error "Lantern visible by day: ~S" kind)))))))
   (it "keeps rain and storm sparse, muted, masked and behind actors"
     (dolist (weather '(:rain :storm))
       (dolist (calm '(nil t))
@@ -319,10 +319,10 @@
   (it "fixes each path origin and amplitude"
     (let ((declarations (cdr (assoc :sakura cl-asciiquarium::*scene-ambient*))))
       (dolist (row '((:ambient-sakura-walker-a 1 8 1 0)
-                     (:ambient-sakura-walker-b 2 9 1 103)
-                     (:ambient-sakura-bridge 4 7 1 0)
+                     (:ambient-sakura-walker-b 2 9 1 103) (:ambient-sakura-walker-c 3 10 1 430)
+                     (:ambient-sakura-bridge 4 5 1 0)
                      (:ambient-sakura-koi-a 14 21 1 0)
-                     (:ambient-sakura-koi-b 30 20 1 91)
+                     (:ambient-sakura-koi-b 30 20 1 91) (:ambient-sakura-koi-c 4 19 1 57)
                      (:ambient-sakura-butterfly 2 4 1 0)
                      (:ambient-sakura-boat 15 18 1 0)
                      (:ambient-sakura-branch 0 3 1 0)))
