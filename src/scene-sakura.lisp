@@ -324,7 +324,7 @@
      (1- (world-height world)) (world-width world)
      (lambda (frame row column)
        (unless (sakura-weather-masked-p world row column)
-         (let* ((spacing (if (eq weather :rain) 53 39))
+         (let* ((spacing (if (eq weather :rain) 83 65))
                 (spacing (if (world-calm-p world) (* 2 spacing) spacing)))
            (when (zerop (mod (+ column (* 11 row) (- (* 3 frame))) spacing))
              (values (if (eq weather :rain) #\' #\/) #\m)))))))
