@@ -1,21 +1,44 @@
 (in-package #:cl-asciiquarium/test)
 
+(defun sakura-weather-lines (world)
+  (let ((sheet (find-if (lambda (creature)
+                          (member (cl-asciiquarium::creature-kind creature) '(:rain-sheet :storm-sheet)))
+                        (cl-asciiquarium::world-%creatures world))))
+    (loop for frame across (cl-asciiquarium::creature-frames sheet)
+          collect (cl-asciiquarium::split-sprite-lines frame))))
+
 (describe "sakura weather visibility"
-  (it "moves rain down one row between frames"
-    (let ((world (make-world :scene :sakura :width 80 :height 24)))
-      (cl-asciiquarium::world-change-weather world :rain)
-      (let* ((sheet (find :rain-sheet (cl-asciiquarium::world-%creatures world)
-                          :key #'cl-asciiquarium::creature-kind))
-             (frames (cl-asciiquarium::creature-frames sheet))
-             (first (cl-asciiquarium::split-sprite-lines (aref frames 0)))
-             (second (cl-asciiquarium::split-sprite-lines (aref frames 1)))
-             (count 0))
-        (loop for y below 9 do
-          (loop for x below 20
-                when (char/= (char (nth y first) x) #\Space) do
-                  (incf count)
-                  (expect (char (nth (1+ y) second) x) :to-be #\')))
-        (expect (> count 0) :to-be-truthy))))
+  (it "moves drops one row down and one column left per frame, across the loop seam"
+    (dolist (weather '(:rain :storm))
+      (let ((world (make-world :scene :sakura :width 80 :height 24)))
+        (cl-asciiquarium::world-change-weather world weather)
+        (let ((frames (sakura-weather-lines world))
+              (moved 0))
+          (dotimes (index 4)
+            (let ((now (nth index frames))
+                  (next (nth (mod (1+ index) 4) frames)))
+              (loop for y below 22 do
+                (loop for x from 1 below 80
+                      unless (or (cl-asciiquarium::sakura-weather-masked-p world y x)
+                                 (cl-asciiquarium::sakura-weather-masked-p world (1+ y) (1- x)))
+                        do (expect (char (nth (1+ y) next) (1- x)) :to-be (char (nth y now) x))
+                           (when (char/= (char (nth y now) x) #\Space) (incf moved))))))
+          (expect (> moved 0) :to-be-truthy)))))
+  (it "scatters particles over the columns of the whole screen"
+    (dolist (size '((60 18) (80 24) (200 50)))
+      (dolist (weather '(:rain :storm))
+        (dolist (calm '(nil t))
+          (destructuring-bind (width height) size
+            (let ((world (make-world :scene :sakura :width width :height height :calm-p calm)))
+              (cl-asciiquarium::world-change-weather world weather)
+              ;; A column counts when any frame of the loop paints it.
+              (let* ((frames (sakura-weather-lines world))
+                     (columns (loop for x below width
+                                    count (some (lambda (lines)
+                                                  (some (lambda (line) (char/= (char line x) #\Space)) lines))
+                                                frames))))
+                (unless (>= (* columns 3) width)
+                  (error "Only ~D particle columns: ~S ~S calm ~S" columns size weather calm)))))))))
   (it "keeps weather out of the tree and lantern region"
     (dolist (weather '(:rain :storm))
       (let ((world (make-world :scene :sakura :width 80 :height 24)))

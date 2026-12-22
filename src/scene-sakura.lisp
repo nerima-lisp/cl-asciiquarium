@@ -2,6 +2,10 @@
 
 (defparameter +sakura-roles+ (quote ((#\p :petal) (#\w :wood) (#\a :water) (#\g :grass) (#\m :muted) (#\l :live) (#\f :fg) (#\b :bg))))
 
+(defparameter +sakura-bridge-rows+
+  '((11 5 "_________") (7 6 "___/.        \\___") (4 7 "__/     _.-~~-._    \\__")
+    (2 8 "_/ '.   ./|_|__|_|\\ ..   \\_") (0 9 "_/  |  .  /          \\     \\_")))
+
 (defparameter +sakura-branch-rows+
   '((0 0 "________") (3 1 "*  * \\______") (3 2 "'  ' *    *\\______") (8 3 "'      ** *  *")))
 
@@ -29,9 +33,82 @@
 
 (defparameter +sakura-lantern-columns+ '(28 34 40 61 67 73))
 
-(progn (defparameter +sakura-bridge-rows+ '((11 5 "_________") (7 6 "___/.        \\___") (4 7 "__/     _.-~~-._    \\__") (2 8 "_/ '.   ./|_|__|_|\\ ..   \\_") (0 9 "_/  |  .  /          \\     \\_"))) (defun sakura-bridge-position (ambient width height x y) (declare (ignore ambient y)) (let* ((right (min (1- width) (loop for (start row line) in +sakura-bridge-rows+ maximize (+ (floor (* start width) 80) (1- (length line)))))) (column (min right (round (* x 80 right) (* width 30)))) (top (loop for (start row line) in +sakura-bridge-rows+ for left = (floor (* start width) 80) when (and (< left (+ column 2)) (<= column (+ left (1- (length line))))) minimize row))) (values column (max 0 (min (- height 2) (1- (floor (* (or top 9) (1- height)) 23))))))) (defparameter +sakura-managed-kinds+ '(:sakura-background :sakura-bridge-overlay :sakura-tree :petal-curtain :petal-raft
+(defparameter +sakura-managed-kinds+
+  '(:sakura-background :sakura-bridge-overlay :sakura-tree :petal-curtain :petal-raft
     :duck-family :koi :lantern :sakura-moon :sakura-swallows
-    :sakura-resting-ducks :sakura-splash :sakura-reeds)))
+    :sakura-resting-ducks :sakura-splash :sakura-reeds))
+
+(defun sakura-glyph-p (text index)
+  (and (< -1 index (length text)) (char/= (char text index) #\Space)))
+
+(defun sakura-bridge-cell-p (width height x y)
+  (loop for (start row text) in +sakura-bridge-rows+
+        thereis (and (= y (floor (* row (1- height)) 23))
+                     (sakura-glyph-p text (- x (floor (* start width) 80))))))
+
+(defun sakura-branch-cell-p (width x y)
+  "True when any sway frame of the hanging branch paints the cell."
+  (loop for (start row text) in +sakura-branch-rows+
+        thereis (and (= y row)
+                     (loop for sway in '(0 1 -1)
+                           thereis (sakura-glyph-p text (- x (floor (* start width) 80) sway))))))
+
+(defun sakura-tree-cell-p (width height x y)
+  (let ((row (floor (* y 23) (1- height)))
+        (column (floor (* x 80) width)))
+    (and (< row 9) (<= 31 column 69)
+         (or (sakura-glyph-p (nth row +sakura-tree-buds+) (- column 31))
+             (sakura-glyph-p (nth row +sakura-tree-flowers+) (- column 31))))))
+
+(defun sakura-lantern-cell-p (width height x y)
+  (loop for start in +sakura-lantern-columns+
+        thereis (or (and (= y (floor (* 9 (1- height)) 23))
+                         (<= 0 (- x (floor (* start width) 80)) 2))
+                    (and (= y (floor (* 10 (1- height)) 23))
+                         (= x (floor (* (1+ start) width) 80))))))
+
+(defun sakura-bridge-clear-p (width height x y)
+  "True when a walker glyph at the cell hides neither bridge, branch, blossom nor lantern."
+  (not (or (sakura-bridge-cell-p width height x y)
+           (sakura-branch-cell-p width x y)
+           (sakura-tree-cell-p width height x y)
+           (sakura-lantern-cell-p width height x y))))
+
+(defun sakura-bridge-support-p (width height x y)
+  "True when the cell shows bridge a walker can stand on."
+  (and (sakura-bridge-cell-p width height x y)
+       (not (sakura-tree-cell-p width height x y))
+       (not (sakura-lantern-cell-p width height x y))))
+
+(defun sakura-bridge-track (width height)
+  "Positions (X . Y) of the two-cell walker, left to right: each stands on the
+highest visible bridge cell of its column that hides nothing."
+  (let ((right (min (- width 2)
+                    (loop for (start nil text) in +sakura-bridge-rows+
+                          maximize (+ (floor (* start width) 80) (1- (length text)))))))
+    (loop for x from 0 to right
+          for y = (loop for y from 0 below (1- height)
+                        when (and (sakura-bridge-clear-p width height x y)
+                                  (sakura-bridge-clear-p width height (1+ x) y)
+                                  (or (sakura-bridge-support-p width height x (1+ y))
+                                      (sakura-bridge-support-p width height (1+ x) (1+ y))))
+                          return y)
+          when y collect (cons x y))))
+
+(defvar *sakura-bridge-tracks* (make-hash-table :test #'equal)
+  "SAKURA-BRIDGE-TRACK memoized by (WIDTH . HEIGHT).")
+
+(defun sakura-bridge-position (ambient width height x y)
+  (declare (ignore ambient y))
+  (let* ((key (cons width height))
+         (track (or (gethash key *sakura-bridge-tracks*)
+                    (setf (gethash key *sakura-bridge-tracks*)
+                          (coerce (sakura-bridge-track width height) 'vector)))))
+    (if (zerop (length track))
+        (values -2 0)
+        (let ((position (aref track (min (1- (length track))
+                                         (floor (* x 80 (length track)) (* width 30))))))
+          (values (car position) (cdr position))))))
 
 (defun sakura-point (grid mask x y text role)
   (when (< -1 y (array-dimension grid 0))
@@ -336,9 +413,12 @@
      (1- (world-height world)) (world-width world)
      (lambda (frame row column)
        (unless (sakura-weather-masked-p world row column)
-         (let* ((spacing (if (eq weather :rain) 83 65))
+         ;; A drop keeps its (column + row) as it falls, so it moves one row
+         ;; down and one column left per frame and the four frames loop.
+         (let* ((spacing (if (eq weather :rain) 24 12))
                 (spacing (if (world-calm-p world) (* 2 spacing) spacing)))
-           (when (zerop (mod (+ column (* 11 (%falling-row row frame))) spacing))
+           (when (< (mod (+ (* 618 (+ column row)) (* 257 (%falling-row row frame))) 1000)
+                    (floor 1000 spacing))
              (values (if (eq weather :rain) #\' #\/) #\m)))))))
   (defun make-sakura-weather-sheet (world)
     (let ((weather (world-weather world)))
@@ -350,7 +430,7 @@
          '((#\m :muted)) :z 1 :frame-period (if (world-calm-p world) 6 3)))))
   (setf *scene-ambient*
         (acons :sakura
-               (list (make-ambient :kind :ambient-sakura-walker-a :frame-selector (lambda (world ambient frame) (declare (ignore ambient frame)) (if (>= (world-story-number world) 5) 1 0)) :layer :far :z 2 :path :one-way :wrap-p t :speed 1/2 :period 740 :x 1 :y 10 :role :muted :frames (quote ("o/" "o*")) :small-p t :reference-p t) (make-ambient :kind :ambient-sakura-walker-b :frame-selector (lambda (world ambient frame) (declare (ignore ambient frame)) (if (>= (world-story-number world) 5) 1 0)) :layer :far :z 2 :path :one-way :wrap-p t :speed 1/2 :period 860 :phase 103 :x 2 :y 10 :role :muted :frames (quote ("o/" "o*")) :small-p t :reference-p t) (make-ambient :kind :ambient-sakura-walker-c :frame-selector (lambda (world ambient frame) (declare (ignore ambient frame)) (if (>= (world-story-number world) 5) 1 0)) :layer :far :z 2 :path :one-way :wrap-p t :speed 1/2 :period 940 :phase 430 :x 3 :y 10 :role :muted :frames '("o/" "o*") :small-p t :reference-p t) (make-ambient :kind :ambient-sakura-bridge :position-selector #'sakura-bridge-position :layer :middle :path :arc :speed 1 :period 600 :x 0 :y 5 :amplitude 1 :role :muted :frames (quote ("o/" "o\\")) :scenes (quote (1 2 3 4 5)) :small-p t :reference-p t) (make-ambient :kind :ambient-sakura-koi-a :layer :near :path :sine :speed 2 :period 260 :x 14 :y 15 :amplitude 1 :role :muted :frames '("><>" "<><") :small-p t :reference-p t) (make-ambient :kind :ambient-sakura-koi-b :layer :near :path :sine :speed 2 :period 340 :phase 91 :x 30 :y 15 :amplitude 1 :role :muted :frames '("><>" "<><") :small-p t :reference-p t) (make-ambient :kind :ambient-sakura-koi-c :layer :near :path :sine :speed 2 :period 380 :phase 57 :x 4 :y 15 :amplitude 1 :role :muted :frames '("><>" "<><") :small-p t :reference-p t) (make-ambient :kind :ambient-sakura-butterfly :layer :near :path :sine :speed 3 :period 211 :x 2 :y 4 :amplitude 1 :role :muted :frames '("x" "+") :scenes '(1 2 3) :small-p t :reference-p t)
+               (list (make-ambient :kind :ambient-sakura-walker-a :frame-selector (lambda (world ambient frame) (declare (ignore ambient frame)) (if (>= (world-story-number world) 5) 1 0)) :layer :far :z 2 :path :lap :period 740 :x 1 :y 10 :role :muted :frames (quote ("o/" "o*")) :small-p t :reference-p t) (make-ambient :kind :ambient-sakura-walker-b :frame-selector (lambda (world ambient frame) (declare (ignore ambient frame)) (if (>= (world-story-number world) 5) 1 0)) :layer :far :z 2 :path :lap :period 860 :phase 103 :x 2 :y 10 :role :muted :frames (quote ("o/" "o*")) :small-p t :reference-p t) (make-ambient :kind :ambient-sakura-walker-c :frame-selector (lambda (world ambient frame) (declare (ignore ambient frame)) (if (>= (world-story-number world) 5) 1 0)) :layer :far :z 2 :path :lap :period 940 :phase 430 :x 3 :y 10 :role :muted :frames '("o/" "o*") :small-p t :reference-p t) (make-ambient :kind :ambient-sakura-bridge :position-selector #'sakura-bridge-position :layer :middle :path :arc :speed 1 :period 600 :x 0 :y 5 :amplitude 1 :role :muted :frames (quote ("o/" "o\\")) :scenes (quote (1 2 3 4 5)) :small-p t :reference-p t) (make-ambient :kind :ambient-sakura-koi-a :layer :near :path :sine :speed 2 :period 260 :x 14 :y 15 :amplitude 1 :role :muted :frames '("><>" "<><") :small-p t :reference-p t) (make-ambient :kind :ambient-sakura-koi-b :layer :near :path :sine :speed 2 :period 340 :phase 91 :x 30 :y 15 :amplitude 1 :role :muted :frames '("><>" "<><") :small-p t :reference-p t) (make-ambient :kind :ambient-sakura-koi-c :layer :near :path :sine :speed 2 :period 380 :phase 57 :x 4 :y 15 :amplitude 1 :role :muted :frames '("><>" "<><") :small-p t :reference-p t) (make-ambient :kind :ambient-sakura-butterfly :layer :near :path :sine :speed 3 :period 211 :x 2 :y 4 :amplitude 1 :role :muted :frames '("x" "+") :scenes '(1 2 3) :small-p t :reference-p t)
                 (make-ambient :kind :ambient-sakura-boat :layer :middle :path :one-way :wrap-p t :speed 1/2 :period 2400 :x 15 :y 18 :role :muted :frames '("o*_/") :scenes '(3 4 5 6) :small-p t :reference-p t))
                (remove :sakura *scene-ambient* :key #'car)))
   (progn

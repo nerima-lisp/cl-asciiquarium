@@ -320,8 +320,8 @@
       (expect (cl-asciiquarium::creature-frame-index lantern) :to-be 6))))
 (progn
 (describe "sakura rich scene contracts"
-  (progn (it "fixes the ambient declarations" (let ((rows '((:ambient-sakura-walker-a :far :one-way 1/2 740 (1 2 3 4 5 6) :muted)
-                  (:ambient-sakura-walker-b :far :one-way 1/2 860 (1 2 3 4 5 6) :muted) (:ambient-sakura-walker-c :far :one-way 1/2 940 (1 2 3 4 5 6) :muted)
+  (progn (it "fixes the ambient declarations" (let ((rows '((:ambient-sakura-walker-a :far :lap 1 740 (1 2 3 4 5 6) :muted)
+                  (:ambient-sakura-walker-b :far :lap 1 860 (1 2 3 4 5 6) :muted) (:ambient-sakura-walker-c :far :lap 1 940 (1 2 3 4 5 6) :muted)
                   (:ambient-sakura-bridge :middle :arc 1 600 (1 2 3 4 5) :muted)
                   (:ambient-sakura-koi-a :near :sine 2 260 (1 2 3 4 5 6) :muted)
                   (:ambient-sakura-koi-b :near :sine 2 340 (1 2 3 4 5 6) :muted) (:ambient-sakura-koi-c :near :sine 2 380 (1 2 3 4 5 6) :muted)
@@ -400,3 +400,60 @@
 )
 )
 )
+
+(describe "sakura avenue walkers"
+  (it "crosses the screen once per own period: 37, 43 and 47 seconds"
+    (let ((declarations (cdr (assoc :sakura cl-asciiquarium::*scene-ambient*))))
+      (loop for (kind period) in '((:ambient-sakura-walker-a 740)
+                                   (:ambient-sakura-walker-b 860)
+                                   (:ambient-sakura-walker-c 940))
+            for ambient = (find kind declarations :key #'cl-asciiquarium::ambient-kind)
+            do (dolist (width '(80 200))
+                 (flet ((column (tick)
+                          (cl-asciiquarium::ambient-position ambient tick width 24)))
+                   (let ((wraps (loop for tick from 1 to (* 3 period)
+                                      count (< (column tick) (column (1- tick))))))
+                     (expect wraps :to-be 3)
+                     (dotimes (tick period)
+                       (expect (column (+ tick period)) :to-be (column tick))))))))))
+
+(defun sakura-painted-p (arts x y)
+  "True when any of ARTS, each a list of rows, paints the cell."
+  (some (lambda (rows)
+          (let ((row (nth y rows)))
+            (and row (< -1 x (length row)) (char/= (char row x) #\Space))))
+        arts))
+
+(defun check-sakura-bridge-walker (width height)
+  (let* ((world (make-world :scene :sakura :width width :height height))
+         (walker (find :ambient-sakura-bridge
+                       (cdr (assoc :sakura cl-asciiquarium::*scene-ambient*))
+                       :key #'cl-asciiquarium::ambient-kind)))
+    (flet ((frames (kind)
+             (map 'list #'cl-asciiquarium::split-sprite-lines
+                  (cl-asciiquarium::creature-frames (sakura-test-kind world kind)))))
+      (let ((bridge (frames :sakura-bridge-overlay))
+            (branches (mapcar (lambda (rows) (subseq rows 0 4)) (frames :sakura-background)))
+            (tree (frames :sakura-tree))
+            (lanterns (last (frames :lantern))))
+        (dotimes (tick 600)
+          (multiple-value-bind (x y) (cl-asciiquarium::ambient-position walker tick width height)
+            (unless (and (<= 0 x (- width 2)) (<= 0 y (- height 2)))
+              (error "Bridge walker off screen at ~Dx~D tick ~D" width height tick))
+            (dolist (column (list x (1+ x)))
+              (when (or (sakura-painted-p bridge column y) (sakura-painted-p branches column y)
+                        (sakura-painted-p tree column y) (sakura-painted-p lanterns column y))
+                (error "Bridge walker overlaps scenery at ~Dx~D (~D,~D) tick ~D"
+                       width height column y tick)))
+            (unless (some (lambda (column)
+                            (and (sakura-painted-p bridge column (1+ y))
+                                 (not (sakura-painted-p tree column (1+ y)))
+                                 (not (sakura-painted-p lanterns column (1+ y)))))
+                          (list x (1+ x)))
+              (error "Bridge walker floats at ~Dx~D (~D,~D) tick ~D" width height x y tick))))))))
+
+(describe "sakura bridge walker sweep"
+  (it "stands on visible bridge and hides no branch, blossom or lantern at any size"
+    (loop for width from 60 to 200 do
+      (loop for height from 18 to 50 do
+        (check-sakura-bridge-walker width height)))))

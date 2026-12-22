@@ -43,8 +43,11 @@
 
 (defun signature-ambient-overlays-p (creature order column row)
   (some (lambda (other)
-          (when (or (getf (cl-asciiquarium::creature-data other) :ambient)
-                    (member (cl-asciiquarium::creature-kind other) '(:christmas-shooting-star :winter-shooting-star :winter-owl :sakura-kite :sakura-bridge-overlay)))
+          ;; The butterfly passes over the bridge by design.
+          (when (and (not (and (eq (cl-asciiquarium::creature-kind creature) :sakura-bridge-overlay)
+                               (eq (cl-asciiquarium::creature-kind other) :ambient-sakura-butterfly)))
+                     (or (getf (cl-asciiquarium::creature-data other) :ambient)
+                    (member (cl-asciiquarium::creature-kind other) '(:christmas-shooting-star :winter-shooting-star :winter-owl :sakura-kite))))
             (let* ((x (- column (round (cl-asciiquarium::creature-x other))))
                    (y (- row (round (cl-asciiquarium::creature-y other))))
                    (line (and (<= 0 y) (nth y (cl-asciiquarium::split-sprite-lines
@@ -160,6 +163,13 @@
               do (unless (char= glyph (cell-char (screen-cell actual column y)))
                    (error "Sakura house occluded at (~D,~D), tick ~D" column y tick))))))
 
+(defun sakura-butterfly-at-p (creatures column row)
+  (some (lambda (creature)
+          (and (eq (cl-asciiquarium::creature-kind creature) :ambient-sakura-butterfly)
+               (= column (cl-asciiquarium::creature-x creature))
+               (= row (cl-asciiquarium::creature-y creature))))
+        creatures))
+
 (defun check-sakura-signature-occlusion (width height)
   (let ((world (make-world :scene :sakura :width width :height height))
         (actual (make-screen width height))
@@ -174,7 +184,7 @@
                (required (remove-if-not
                           (lambda (creature)
                             (member (cl-asciiquarium::creature-kind creature)
-                                    '(:sakura-tree :petal-raft :duck-family :koi :lantern)))
+                                    '(:sakura-tree :sakura-bridge-overlay :petal-raft :duck-family :koi :lantern)))
                           creatures)))
           (draw-world actual world)
           (unwind-protect
@@ -182,8 +192,7 @@
                  (cl-asciiquarium::%set-world-creatures
                   world (remove-if (lambda (creature)
                                      (or (getf (cl-asciiquarium::creature-data creature) :ambient)
-                                         (member (cl-asciiquarium::creature-kind creature)
-                                                 '(:sakura-kite :sakura-bridge-overlay))))
+                                         (eq (cl-asciiquarium::creature-kind creature) :sakura-kite)))
                                    creatures))
                  (draw-world baseline world))
             (cl-asciiquarium::%set-world-creatures world creatures))
@@ -197,7 +206,9 @@
                       when (and (<= 0 column) (< column width) (<= 0 row) (< row (1- height))
                                 (char/= glyph #\Space)
                                 (char= glyph (cl-tty-kit:cell-char (cl-tty-kit:screen-cell baseline column row)))
-                                (or (char/= glyph (cl-tty-kit:cell-char (cl-tty-kit:screen-cell actual column row)))
+                                (or (and (char/= glyph (cl-tty-kit:cell-char (cl-tty-kit:screen-cell actual column row)))
+                                         (not (and (eq (cl-asciiquarium::creature-kind creature) :sakura-bridge-overlay)
+                                                   (sakura-butterfly-at-p creatures column row))))
                                     (signature-ambient-overlays-p creature order column row)))
                         do (error "Occluded ~S at ~Dx~D (~D,~D), tick ~D"
                                   (cl-asciiquarium::creature-kind creature) width height column row tick)))))))
