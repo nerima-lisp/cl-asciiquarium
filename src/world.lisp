@@ -162,6 +162,7 @@ the later ones, so building a world draws no random number for it.")
     (shark-enabled-p t :type boolean)
     (shark-cooldown 0 :type fixnum)
     (guest-cooldown 0 :type fixnum)
+    (guest-random-state (make-random-state *random-state*) :type random-state)
     (render-order-cache nil :type list)
     (render-order-valid-p nil :type boolean)
     (ticks-per-second 20 :type fixnum)
@@ -384,7 +385,7 @@ them draws a random number, and the first weather change is the fixed
 holds, starts WORLD-DISCOVERED-SPECIES, so only a species missing from it is
 a new discovery (and a rare one is announced) as the fish are populated."
   (assert-dimensions width height)
-  (let* ((*scene-palette* scene) (initial-theme (parse-visual-theme theme)) (theme (if (eq (parse-scene scene) :aquarium) (parse-visual-theme theme) (scene-initial-theme (parse-visual-theme theme) daycycle-p))) (world (%make-world :scene scene :initial-theme initial-theme :daycycle-p daycycle-p :width width
+  (let* ((*scene-palette* scene) (initial-theme (parse-visual-theme theme)) (theme (if (eq (parse-scene scene) :aquarium) (parse-visual-theme theme) (scene-initial-theme (parse-visual-theme theme) daycycle-p))) (world (%make-world :guest-random-state (make-random-state *random-state*) :scene scene :initial-theme initial-theme :daycycle-p daycycle-p :width width
            :height
            height
            :tick

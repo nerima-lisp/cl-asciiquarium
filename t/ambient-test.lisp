@@ -195,6 +195,7 @@
                          (list layer path speed period scenes role))
             (error "Incorrect declaration ~S" kind)))))))
 
+(progn
 (describe "christmas declaration values"
   (it "fixes both clouds" (check-christmas-declarations
     '((:ambient-cloud-a :far :one-way 2/5 460 (1 2 3 4 5 6) :far)
@@ -258,3 +259,30 @@
                      (equal (cl-asciiquarium::creature-style star)
                             (cl-asciiquarium::color-style :far :theme (cl-asciiquarium::world-theme world))))
           (error "Incorrect shooting star"))))))
+(describe "seasonal guest random state"
+  (it "keeps global randomness unchanged and repeats the same seeded lottery"
+    (labels ((sample ()
+               (let* ((*random-state* (sb-ext:seed-random-state 77))
+                      (world (make-world :scene :winter))
+                      (before (make-random-state *random-state*))
+                      (choices nil)
+                      (cl-asciiquarium::*scene-guest-spawners*
+                        (list (cons :winter
+                                    (list (list '(1) (lambda (w) (declare (ignore w)) (push :a choices)) :isolated)
+                                          (list '(1) (lambda (w) (declare (ignore w)) (push :b choices)) :isolated))))))
+                 (let ((delays nil))
+                   (dotimes (i 8)
+                     (setf (cl-asciiquarium::world-guest-cooldown world) 0)
+                     (cl-asciiquarium::maybe-spawn-scene-guest world)
+                     (push (cl-asciiquarium::world-guest-cooldown world) delays))
+                   (unless (equalp before *random-state*) (error "Guest lottery changed global randomness"))
+                   (list choices delays)))))
+      (unless (equal (sample) (sample)) (error "Guest lottery is not reproducible"))))
+  (it "does not consume guest randomness without an eligible scene"
+    (let* ((world (make-world :scene :winter))
+           (before (make-random-state (cl-asciiquarium::world-guest-random-state world)))
+           (cl-asciiquarium::*scene-guest-spawners* (list (cons :winter (list (list '(2) #'identity :isolated))))))
+      (cl-asciiquarium::maybe-spawn-scene-guest world)
+      (unless (equalp before (cl-asciiquarium::world-guest-random-state world))
+        (error "Guest lottery drew outside an eligible scene")))))
+)

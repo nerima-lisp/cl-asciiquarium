@@ -181,13 +181,18 @@ probability."
 (defvar *scene-guest-spawners* nil)
 
 (defun maybe-spawn-scene-guest (world)
-  (let ((spawners (remove-if-not (lambda (row) (member (world-story-number world) (car row)))
+  (let ((spawners (remove-if-not (lambda (row) (member (world-story-number world) (first row)))
                                  (cdr (assoc (world-scene world) *scene-guest-spawners*)))))
     (when spawners
-      (decf (world-guest-cooldown world))
-      (when (<= (world-guest-cooldown world) 0)
-        (funcall (cdr (nth (random (length spawners)) spawners)) world)
-        (setf (world-guest-cooldown world) (apply (function random-between) +guest-cooldown-range+))))))
+      (let ((mode (third (first spawners))))
+        (unless (and (member mode '(:shared :isolated))
+                     (every (lambda (row) (eq (third row) mode)) spawners))
+          (error "Inconsistent guest random-state modes"))
+        (decf (world-guest-cooldown world))
+        (when (<= (world-guest-cooldown world) 0)
+          (let ((*random-state* (if (eq mode :shared) *random-state* (world-guest-random-state world))))
+            (funcall (second (nth (random (length spawners)) spawners)) world)
+            (setf (world-guest-cooldown world) (apply #'random-between +guest-cooldown-range+))))))))
 
 (defun spawn-guest-now (world kind)
   "Create and push into WORLD the CREATURE(s) for guest KIND (:SHIP,
