@@ -78,7 +78,7 @@
                                      '((95 104 138) (255 100 165))
                                      '(:live :window)
                                      :excluded '(:mountain :cloud :ground)
-                                     :extra '(:wood (176 100 94) :rain (80 150 255) :rainbg (48 74 104)))
+                                     :extra '(:wood (176 100 94) :rain (80 150 255)))
                           :ascii '+ascii-substitutions+ :weather-sheet 'make-weather-sheet :lightning t
                           :background 'populate-scene-background :draw 'scene-no-advance
                           :status 'hud-sprite :guest 'scene-no-guest)))

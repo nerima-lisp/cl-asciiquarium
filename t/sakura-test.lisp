@@ -346,7 +346,7 @@
           (let* ((sheet (sakura-test-kind world (if (eq weather :rain) :rain-sheet :storm-sheet)))
                  (frames (cl-asciiquarium::creature-frames sheet)))
             (unless (= 1 (cl-asciiquarium::creature-z sheet)) (error "Wrong weather layer"))
-            (unless (equal '((#\m :rain :rainbg)) (getf (cl-asciiquarium::creature-data sheet) :roles))
+            (unless (equal '((#\m :rain)) (getf (cl-asciiquarium::creature-data sheet) :roles))
               (error "Wrong weather color"))
             (loop for art across frames do
               (let ((lines (cl-asciiquarium::split-sprite-lines art)))
@@ -458,3 +458,16 @@
     (loop for width from 60 to 200 do
       (loop for height from 18 to 50 do
         (check-sakura-bridge-walker width height)))))
+
+(describe "sakura butterfly flight"
+  (it "changes wings every fourteen ticks and holds them in calm mode"
+    (dolist (calm '(nil t))
+      (let ((world (make-world :scene :sakura :width 80 :height 24 :calm-p calm))
+            (frames '()))
+        (dolist (tick '(1 13 14 27 28))
+          (setf (cl-asciiquarium::world-story-start world) (- tick))
+          (cl-asciiquarium::advance-ambient world)
+          (push (cl-asciiquarium::creature-frame-index
+                 (sakura-test-kind world :ambient-sakura-butterfly))
+                frames))
+        (expect (nreverse frames) :to-equal (if calm '(0 0 0 0 0) '(0 0 1 1 0)))))))

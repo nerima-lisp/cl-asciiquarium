@@ -451,6 +451,15 @@ below it, and neither hides anything."
 (defparameter +sakura-butterfly-frames+
   (list (format nil "(\\\"/)~%(/^\\)") (format nil "{\\\"/}~%{/^\\}")))
 
+(defconstant +sakura-butterfly-flap-ticks+ 14)
+
+(defun sakura-butterfly-frame (world ambient frame)
+  "The wing frame at the story tick; calm mode holds FRAME."
+  (declare (ignore ambient))
+  (if (world-calm-p world)
+      frame
+      (mod (floor (world-story-elapsed world) +sakura-butterfly-flap-ticks+) 2)))
+
 (defparameter +sakura-boat-frames+
   (list (format nil "  |\\~%  |_\\~%\\___/")))
 
@@ -475,10 +484,10 @@ below it, and neither hides anything."
          world (if (eq weather :rain) :rain-sheet :storm-sheet)
          (list :sakura-weather weather (world-width world) (world-height world) (world-calm-p world))
          (lambda () (sakura-weather-frames world weather))
-         '((#\m :rain :rainbg)) :z 1 :frame-period (if (world-calm-p world) 6 3)))))
+         '((#\m :rain)) :z 1 :frame-period (if (world-calm-p world) 6 3)))))
   (setf *scene-ambient*
         (acons :sakura
-               (list (make-ambient :kind :ambient-sakura-walker-a :frame-selector (lambda (world ambient frame) (declare (ignore ambient frame)) (if (>= (world-story-number world) 5) 1 0)) :layer :far :z 2 :path :lap :period 740 :x 1 :y 10 :role :person :frames +sakura-walker-frames+ :small-p t :reference-p t) (make-ambient :kind :ambient-sakura-walker-b :frame-selector (lambda (world ambient frame) (declare (ignore ambient frame)) (if (>= (world-story-number world) 5) 1 0)) :layer :far :z 2 :path :lap :period 860 :phase 103 :x 2 :y 10 :role :person :frames +sakura-walker-frames+ :small-p t :reference-p t) (make-ambient :kind :ambient-sakura-walker-c :frame-selector (lambda (world ambient frame) (declare (ignore ambient frame)) (if (>= (world-story-number world) 5) 1 0)) :layer :far :z 2 :path :lap :period 940 :phase 430 :x 3 :y 10 :role :person :frames +sakura-walker-frames+ :small-p t :reference-p t) (make-ambient :kind :ambient-sakura-bridge :position-selector #'sakura-bridge-position :layer :middle :path :arc :speed 1 :period 600 :x 0 :y 5 :amplitude 1 :role :person :frames +sakura-bridge-walker-frames+ :scenes (quote (1 2 3 4 5)) :small-p t :reference-p t) (make-ambient :kind :ambient-sakura-koi-a :layer :near :path :sine :speed 2 :period 260 :x 14 :y 15 :amplitude 1 :role :person :frames '("><>" "<><") :small-p t :reference-p t) (make-ambient :kind :ambient-sakura-koi-b :layer :near :path :sine :speed 2 :period 340 :phase 91 :x 30 :y 15 :amplitude 1 :role :person :frames '("><>" "<><") :small-p t :reference-p t) (make-ambient :kind :ambient-sakura-koi-c :layer :near :path :sine :speed 2 :period 380 :phase 57 :x 4 :y 15 :amplitude 1 :role :person :frames '("><>" "<><") :small-p t :reference-p t) (make-ambient :kind :ambient-sakura-butterfly :layer :near :path :sine :speed 3 :period 140 :x 2 :y 19 :amplitude 1 :role :person :frames +sakura-butterfly-frames+ :scenes '(1 2 3) :reference-p t)
+               (list (make-ambient :kind :ambient-sakura-walker-a :frame-selector (lambda (world ambient frame) (declare (ignore ambient frame)) (if (>= (world-story-number world) 5) 1 0)) :layer :far :z 2 :path :lap :period 740 :x 1 :y 10 :role :person :frames +sakura-walker-frames+ :small-p t :reference-p t) (make-ambient :kind :ambient-sakura-walker-b :frame-selector (lambda (world ambient frame) (declare (ignore ambient frame)) (if (>= (world-story-number world) 5) 1 0)) :layer :far :z 2 :path :lap :period 860 :phase 103 :x 2 :y 10 :role :person :frames +sakura-walker-frames+ :small-p t :reference-p t) (make-ambient :kind :ambient-sakura-walker-c :frame-selector (lambda (world ambient frame) (declare (ignore ambient frame)) (if (>= (world-story-number world) 5) 1 0)) :layer :far :z 2 :path :lap :period 940 :phase 430 :x 3 :y 10 :role :person :frames +sakura-walker-frames+ :small-p t :reference-p t) (make-ambient :kind :ambient-sakura-bridge :position-selector #'sakura-bridge-position :layer :middle :path :arc :speed 1 :period 600 :x 0 :y 5 :amplitude 1 :role :person :frames +sakura-bridge-walker-frames+ :scenes (quote (1 2 3 4 5)) :small-p t :reference-p t) (make-ambient :kind :ambient-sakura-koi-a :layer :near :path :sine :speed 2 :period 260 :x 14 :y 15 :amplitude 1 :role :person :frames '("><>" "<><") :small-p t :reference-p t) (make-ambient :kind :ambient-sakura-koi-b :layer :near :path :sine :speed 2 :period 340 :phase 91 :x 30 :y 15 :amplitude 1 :role :person :frames '("><>" "<><") :small-p t :reference-p t) (make-ambient :kind :ambient-sakura-koi-c :layer :near :path :sine :speed 2 :period 380 :phase 57 :x 4 :y 15 :amplitude 1 :role :person :frames '("><>" "<><") :small-p t :reference-p t) (make-ambient :kind :ambient-sakura-butterfly :layer :near :path :sine :speed 3 :period 140 :x 2 :y 19 :amplitude 1 :role :person :frames +sakura-butterfly-frames+ :frame-selector #'sakura-butterfly-frame :scenes '(1 2 3) :reference-p t)
                 (make-ambient :kind :ambient-sakura-boat :layer :middle :path :one-way :wrap-p t :speed 1/2 :period 2400 :x 15 :y 16 :role :wall :frames +sakura-boat-frames+ :scenes '(3 4 5 6) :reference-p t))
                (remove :sakura *scene-ambient* :key #'car)))
   (progn
