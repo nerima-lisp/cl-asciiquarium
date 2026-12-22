@@ -2,6 +2,33 @@
 
 (defparameter +sakura-roles+ (quote ((#\p :petal) (#\w :wood) (#\a :water) (#\g :grass) (#\m :muted) (#\l :live) (#\f :fg) (#\b :bg))))
 
+(defparameter +sakura-branch-rows+
+  '((0 0 "________") (3 1 "*  * \\______") (3 2 "'  ' *    *\\______") (8 3 "'      ** *  *")))
+
+(defparameter +sakura-tree-buds+
+  '("                 .    .                "
+  "            . ..... ...' . .           "
+  "       .. .  ..... ........  .         "
+  "     .  ...  ......'........   .       "
+  "      . . ...............  ...         "
+  "      .... ... '..... ... .. ..... .   "
+  "  ....'../_.. ...... .   .\\'...... ..  "
+  ". .... .......... . . \\_._'.........   "
+  "  .......... ...\\..../..   '...  .... /"))
+
+(defparameter +sakura-tree-flowers+
+  '("                 ,    ·                "
+  "            . ✿*✿*o @*o* ' '           "
+  "       '· ·  *✿o*✿ ****✿✿✿o  ·         "
+  "     '  ·oo  o*ooo*✿o*o@*✿**   ,       "
+  "      * * ✿o**✿o✿@o*oo@@@  ✿✿*         "
+  "      o*✿✿ *o✿ @✿✿o*o o*o *✿ o✿o@o *   "
+  "  *✿oo@✿o/_** o✿✿*@✿ ✿   o\\@✿**✿*o o*  "
+  "· ✿✿@✿ o*✿✿✿***✿* * * \\_✿_@*@oo@**✿*   "
+  "  ',@**o**@✿ ,·*\\',.·/·.   **✿o  @✿·· /"))
+
+(defparameter +sakura-lantern-columns+ '(28 34 40 61 67 73))
+
 (progn (defparameter +sakura-bridge-rows+ '((11 5 "_________") (7 6 "___/.        \\___") (4 7 "__/     _.-~~-._    \\__") (2 8 "_/ '.   ./|_|__|_|\\ ..   \\_") (0 9 "_/  |  .  /          \\     \\_"))) (defun sakura-bridge-position (ambient width height x y) (declare (ignore ambient y)) (let* ((right (min (1- width) (loop for (start row line) in +sakura-bridge-rows+ maximize (+ (floor (* start width) 80) (1- (length line)))))) (column (min right (round (* x 80 right) (* width 30)))) (top (loop for (start row line) in +sakura-bridge-rows+ for left = (floor (* start width) 80) when (and (< left (+ column 2)) (<= column (+ left (1- (length line))))) minimize row))) (values column (max 0 (min (- height 2) (1- (floor (* (or top 9) (1- height)) 23))))))) (defparameter +sakura-managed-kinds+ '(:sakura-background :sakura-bridge-overlay :sakura-tree :petal-curtain :petal-raft
     :duck-family :koi :lantern :sakura-moon :sakura-swallows
     :sakura-resting-ducks :sakura-splash :sakura-reeds)))
@@ -54,7 +81,7 @@
                      (unless (char= glyph #\Space)
                        (setf (aref grid row column) glyph
                              (aref mask row column) (if (< y 19) #\a #\g))))))))))
-    (dolist (row (append '((0 0 "________") (3 1 "*  * \\______") (3 2 "'  ' *    *\\______") (8 3 "'      ** *  *")) +sakura-bridge-rows+ '((71 6 "____") (69 7 "_/    \\_")))) (if (< (second row) 4) (sakura-point grid mask (+ (floor (* (first row) width) 80) (case sway (1 1) (2 -1) (otherwise 0))) (second row) (third row) #\m) (sakura-put world grid mask (first row) (second row) (third row) #\m))))
+    (dolist (row (append +sakura-branch-rows+ +sakura-bridge-rows+ '((71 6 "____") (69 7 "_/    \\_")))) (if (< (second row) 4) (sakura-point grid mask (+ (floor (* (first row) width) 80) (case sway (1 1) (2 -1) (otherwise 0))) (second row) (third row) #\m) (sakura-put world grid mask (first row) (second row) (third row) #\m))))
   (sakura-put world grid mask 69 8 "/ ...    \\ " #\m)
   (multiple-value-bind (ignored row) (sakura-at world 0 10)
     (declare (ignore ignored))
@@ -69,25 +96,7 @@
 
 (defun sakura-tree-picture (world grid mask bloom)
   (let ((width (world-width world))
-        (height (1- (world-height world)))
-        (buds '("                 .    .                "
-           "            . ..... ...' . .           "
-           "       .. .  ..... ........  .         "
-           "     .  ...  ......'........   .       "
-           "      . . ...............  ...         "
-           "      .... ... '..... ... .. ..... .   "
-           "  ....'../_.. ...... .   .\\'...... ..  "
-           ". .... .......... . . \\_._'.........   "
-           "  .......... ...\\..../..   '...  .... /"))
-        (flowers '("                 ,    ·                "
-           "            . ✿*✿*o @*o* ' '           "
-           "       '· ·  *✿o*✿ ****✿✿✿o  ·         "
-           "     '  ·oo  o*ooo*✿o*o@*✿**   ,       "
-           "      * * ✿o**✿o✿@o*oo@@@  ✿✿*         "
-           "      o*✿✿ *o✿ @✿✿o*o o*o *✿ o✿o@o *   "
-           "  *✿oo@✿o/_** o✿✿*@✿ ✿   o\\@✿**✿*o o*  "
-           "· ✿✿@✿ o*✿✿✿***✿* * * \\_✿_@*@oo@**✿*   "
-           "  ',@**o**@✿ ,·*\\',.·/·.   **✿o  @✿·· /")))
+        (height (1- (world-height world))))
     (dotimes (row height)
       (let ((y (floor (* row 23) height)))
         (when (< y 9)
@@ -95,8 +104,8 @@
             (let ((x (floor (* column 80) width)))
               (when (<= 31 x 69)
                 (let* ((offset (- x 31))
-                       (bud (char (nth y buds) offset))
-                       (flower (char (nth y flowers) offset))
+                       (bud (char (nth y +sakura-tree-buds+) offset))
+                       (flower (char (nth y +sakura-tree-flowers+) offset))
                        (glyph (if (and (plusp bloom)
                                        (or (= bloom 2) (evenp (+ x y))))
                                   flower bud)))
@@ -125,7 +134,7 @@
   (defun sakura-petals-picture (world grid mask phase) (dotimes (row (array-dimension grid 0)) (dotimes (column (world-width world)) (when (and (not (sakura-weather-masked-p world row column)) (or (not (world-calm-p world)) (evenp row)) (zerop (mod (+ (- column phase) (* row 11)) 23))) (setf (aref grid row column) #\, (aref mask row column) #\m))))))
 
 (defun sakura-lantern-picture (world grid mask lit)
-  (loop for x in '(28 34 40 61 67 73)
+  (loop for x in +sakura-lantern-columns+
         for index from 0
         for glowing = (< index lit)
         do (sakura-put world grid mask x 9 "(=)" (if glowing #\l #\m))
