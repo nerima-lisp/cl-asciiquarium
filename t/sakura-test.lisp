@@ -1,5 +1,15 @@
 (in-package #:cl-asciiquarium/test)
 
+(describe "sakura small resize"
+  (it "survives resizing to short screens"
+    (dolist (size (quote ((80 5) (40 3))))
+      (destructuring-bind (width height) size
+        (let ((world (make-world :scene :sakura :width 80 :height 24)))
+          (world-resize world width height)
+          (dotimes (tick 400)
+            (world-advance world)
+            (draw-world (make-screen width height) world)))))))
+
 (defun sakura-test-world (&rest options)
   (apply #'make-world :scene :sakura :width 80 :height 24 :fish-count 0 options))
 
