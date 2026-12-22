@@ -44,7 +44,7 @@
 (defun signature-ambient-overlays-p (creature order column row)
   (some (lambda (other)
           (when (or (getf (cl-asciiquarium::creature-data other) :ambient)
-                    (member (cl-asciiquarium::creature-kind other) '(:christmas-shooting-star :winter-shooting-star :winter-owl)))
+                    (member (cl-asciiquarium::creature-kind other) '(:christmas-shooting-star :winter-shooting-star :winter-owl :sakura-kite :sakura-bridge-overlay)))
             (let* ((x (- column (round (cl-asciiquarium::creature-x other))))
                    (y (- row (round (cl-asciiquarium::creature-y other))))
                    (line (and (<= 0 y) (nth y (cl-asciiquarium::split-sprite-lines
@@ -150,6 +150,16 @@
   (it "at 80x24" (check-christmas-signature-occlusion 80 24))
   (it "at 100x30" (check-christmas-signature-occlusion 100 30))
   (it "at 200x50" (check-christmas-signature-occlusion 200 50)))
+(defun check-sakura-house-visibility (baseline actual width height tick)
+  (dolist (row '((71 6 "____") (69 7 "_/    \\_") (69 8 "/ ...    \\ ")))
+    (let ((x (floor (* (first row) width) 80))
+          (y (floor (* (second row) (1- height)) 23)))
+      (loop for glyph across (third row) for column from x
+            when (and (< column width) (char/= glyph #\Space)
+                      (char= glyph (cell-char (screen-cell baseline column y))))
+              do (unless (char= glyph (cell-char (screen-cell actual column y)))
+                   (error "Sakura house occluded at (~D,~D), tick ~D" column y tick))))))
+
 (defun check-sakura-signature-occlusion (width height)
   (let ((world (make-world :scene :sakura :width width :height height))
         (actual (make-screen width height))
@@ -164,7 +174,7 @@
                (required (remove-if-not
                           (lambda (creature)
                             (member (cl-asciiquarium::creature-kind creature)
-                                    '(:sakura-tree :sakura-bridge-overlay :petal-raft :duck-family :koi :lantern)))
+                                    '(:sakura-tree :petal-raft :duck-family :koi :lantern)))
                           creatures)))
           (draw-world actual world)
           (unwind-protect
@@ -172,10 +182,12 @@
                  (cl-asciiquarium::%set-world-creatures
                   world (remove-if (lambda (creature)
                                      (or (getf (cl-asciiquarium::creature-data creature) :ambient)
-                                         (eq (cl-asciiquarium::creature-kind creature) :christmas-shooting-star)))
+                                         (member (cl-asciiquarium::creature-kind creature)
+                                                 '(:sakura-kite :sakura-bridge-overlay))))
                                    creatures))
                  (draw-world baseline world))
             (cl-asciiquarium::%set-world-creatures world creatures))
+          (check-sakura-house-visibility baseline actual width height tick)
           (dolist (creature required)
             (let ((x (round (cl-asciiquarium::creature-x creature)))
                   (y (round (cl-asciiquarium::creature-y creature))))

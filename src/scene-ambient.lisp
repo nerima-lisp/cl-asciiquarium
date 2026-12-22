@@ -1,10 +1,10 @@
 (in-package #:cl-asciiquarium)
 
-(defstruct (ambient (:constructor %make-ambient)) kind layer path speed period phase scenes role frames x y amplitude small-p reference-p wrap-p frame-selector position-selector (start-phase 0) start-scene)
+(defstruct (ambient (:constructor %make-ambient)) kind layer z path speed period phase scenes role frames x y amplitude small-p reference-p wrap-p frame-selector position-selector (start-phase 0) start-scene)
 
-(defun make-ambient (&key kind layer path (speed 1) period (phase 0) (scenes '(1 2 3 4 5 6)) role frames (x 0) (y 0) (amplitude 1) small-p reference-p wrap-p frame-selector position-selector (start-phase 0) start-scene)
+(defun make-ambient (&key kind layer z path (speed 1) period (phase 0) (scenes '(1 2 3 4 5 6)) role frames (x 0) (y 0) (amplitude 1) small-p reference-p wrap-p frame-selector position-selector (start-phase 0) start-scene)
   (unless (and (keywordp kind) (uiop:string-prefix-p "AMBIENT-" (symbol-name kind))
-               (member layer '(:far :middle :near))
+               (member layer '(:far :middle :near)) (or (null z) (integerp z))
                (member path '(:one-way :round-trip :sine :arc :frames))
                (realp speed) (integerp period) (plusp period)
                (integerp phase) (every (lambda (scene) (member scene '(1 2 3 4 5 6))) scenes)
@@ -13,7 +13,7 @@
                (realp amplitude) (not (minusp amplitude)) (or (null frame-selector) (functionp frame-selector)) (or (null position-selector) (functionp position-selector))
                (and (integerp start-phase) (or (null start-scene) (member start-scene scenes))) (<= 0 start-phase 549))
     (error "Invalid ambient declaration: ~S" kind))
-  (%make-ambient :kind kind :layer layer :path path :speed speed :period period
+  (%make-ambient :kind kind :layer layer :z z :path path :speed speed :period period
                  :phase phase :scenes scenes :role role :frames frames
                  :x x :y y :amplitude amplitude :small-p small-p :reference-p reference-p :wrap-p wrap-p :frame-selector frame-selector :position-selector position-selector :start-phase start-phase :start-scene start-scene))
 
@@ -37,7 +37,11 @@
           (:frames (values 0 0)))
       (let ((x-scale (if (ambient-reference-p ambient) (/ width 80) 1))
             (y-scale (if (ambient-reference-p ambient) (/ (1- height) 23) 1)))
-        (let ((px (max 0 (min (1- width) (round (if (ambient-wrap-p ambient) (mod (+ (* x-scale x) dx) width) (* x-scale (+ x dx))))))) (py (max 0 (min (- height 2) (round (* y-scale (+ y dy))))))) (if (ambient-position-selector ambient) (funcall (ambient-position-selector ambient) ambient width height px py) (values px py)))))))
+        (let ((px (max 0 (min (1- width) (round (if (ambient-wrap-p ambient) (mod (+ (* x-scale x) dx) width) (* x-scale (+ x dx)))))))
+              (py (max 0 (min (- height 2) (round (* y-scale (+ y dy)))))))
+          (if (ambient-position-selector ambient)
+              (funcall (ambient-position-selector ambient) ambient width height px py)
+              (values px py)))))))
 
 (defun ambient-declarations (world)
   (let ((declarations (cdr (assoc (world-scene world) *scene-ambient*))))
@@ -79,7 +83,8 @@
            (%add-world-creature
             world (make-creature :world world :kind (ambient-kind declaration)
                                  :frames (ambient-frames declaration) :x x :y y
-                                 :z (ecase (ambient-layer declaration) (:far 1) (:middle 2) (:near 3))
+                                 :z (or (ambient-z declaration)
+                                        (ecase (ambient-layer declaration) (:far 1) (:middle 2) (:near 3)))
                                  :policy :none :style (let ((*scene-palette* (world-scene world)))
                                                         (color-style (ambient-role declaration) :theme (world-theme world)))
                                  :data (list :ambient declaration)))))))))
@@ -105,7 +110,10 @@
                            (mod (floor (+ (world-story-elapsed world) (ambient-phase ambient))
                                        (ambient-period ambient))
                                 (length (ambient-frames ambient))))))
-            (progn (when (ambient-frame-selector ambient) (setf frame (funcall (ambient-frame-selector ambient) world ambient frame))) (unless (and (= x (creature-x creature)) (= y (creature-y creature)) (= frame (creature-frame-index creature))) (setf (entity-x (creature-entity creature)) x
+            (progn (when (ambient-frame-selector ambient)
+                     (setf frame (funcall (ambient-frame-selector ambient) world ambient frame)))
+                   (unless (and (= x (creature-x creature)) (= y (creature-y creature)) (= frame (creature-frame-index creature)))
+                     (setf (entity-x (creature-entity creature)) x
                     (entity-y (creature-entity creature)) y
                     (creature-frame-index creature) frame)
               (incf (world-render-change-count world))))))))))

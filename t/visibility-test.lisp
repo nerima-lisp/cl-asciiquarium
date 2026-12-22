@@ -1,5 +1,34 @@
 (in-package #:cl-asciiquarium/test)
 
+(describe "sakura weather visibility"
+  (it "moves rain down one row between frames"
+    (let ((world (make-world :scene :sakura :width 80 :height 24)))
+      (cl-asciiquarium::world-change-weather world :rain)
+      (let* ((sheet (find :rain-sheet (cl-asciiquarium::world-%creatures world)
+                          :key #'cl-asciiquarium::creature-kind))
+             (frames (cl-asciiquarium::creature-frames sheet))
+             (first (cl-asciiquarium::split-sprite-lines (aref frames 0)))
+             (second (cl-asciiquarium::split-sprite-lines (aref frames 1)))
+             (count 0))
+        (loop for y below 9 do
+          (loop for x below 20
+                when (char/= (char (nth y first) x) #\Space) do
+                  (incf count)
+                  (expect (char (nth (1+ y) second) x) :to-be #\')))
+        (expect (> count 0) :to-be-truthy))))
+  (it "keeps weather out of the tree and lantern region"
+    (dolist (weather '(:rain :storm))
+      (let ((world (make-world :scene :sakura :width 80 :height 24)))
+        (cl-asciiquarium::world-change-weather world weather)
+        (let ((sheet (find (if (eq weather :rain) :rain-sheet :storm-sheet)
+                           (cl-asciiquarium::world-%creatures world)
+                           :key #'cl-asciiquarium::creature-kind)))
+          (loop for frame across (cl-asciiquarium::creature-frames sheet) do
+            (let ((rows (cl-asciiquarium::split-sprite-lines frame)))
+              (loop for y from 0 to 10 do
+                (loop for x from 28 to 74 do
+                  (expect (char (nth y rows) x) :to-be #\Space))))))))))
+
 (defun visibility-cells (screen width height)
   (loop for y below (1- height) append
     (loop for x below width collect (cell-char (screen-cell screen x y)))))
