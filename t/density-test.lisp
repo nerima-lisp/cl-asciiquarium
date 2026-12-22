@@ -1,7 +1,7 @@
 (in-package #:cl-asciiquarium/test)
 
 (progn
-  (defparameter *density-motion-enabled* '((:christmas . t) (:winter . t) (:sakura . nil)))
+  (defparameter *density-motion-enabled* '((:christmas . t) (:winter . t) (:sakura . t)))
   (defun density-positions (world)
     (let ((positions (make-hash-table :test #'eq)))
       (dolist (creature (cl-asciiquarium::world-%creatures world) positions)
@@ -42,7 +42,7 @@
                                                       count (char/= #\Space
                                                                     (cell-char (screen-cell screen x y))))))
                              (total (* width (1- height)))
-                             (maximum (if (member weather '(:storm :blizzard)) 55 45)))
+                             (maximum (if (member weather (quote (:storm :blizzard))) (if (eq scene :sakura) 50 55) 45)))
                         (unless (and (<= (* 100 painted) (* maximum total))
                                      (or (= width 200) (>= (* 100 painted) (* 30 total)))
                                      (<= moving 20))

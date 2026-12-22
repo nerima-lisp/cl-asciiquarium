@@ -1,8 +1,6 @@
 (in-package #:cl-asciiquarium)
 
-(defparameter +sakura-roles+
-  '((#\p :petal) (#\w :wood) (#\a :water) (#\g :grass)
-    (#\m :muted) (#\l :live) (#\f :fg)))
+(defparameter +sakura-roles+ (quote ((#\p :petal) (#\w :wood) (#\a :water) (#\g :grass) (#\m :muted) (#\l :live) (#\f :fg) (#\b :bg))))
 
 (defparameter +sakura-managed-kinds+
   '(:sakura-background :sakura-tree :petal-curtain :petal-raft
@@ -26,13 +24,7 @@
   (multiple-value-bind (column row) (sakura-at world x y)
     (sakura-point grid mask column row text role)))
 
-(defun sakura-picture (world draw)
-  (let* ((height (1- (world-height world)))
-         (width (world-width world))
-         (grid (make-array (list height width) :initial-element #\Space))
-         (mask (make-array (list height width) :initial-element #\Space)))
-    (funcall draw grid mask)
-    (values (%grid-text grid) (%grid-text mask))))
+(defun sakura-picture (world draw &optional rows) (let* ((height (or rows (1- (world-height world)))) (width (world-width world)) (grid (make-array (list height width) :initial-element #\Space)) (mask (make-array (list height width) :initial-element #\Space))) (funcall draw grid mask) (values (%grid-text grid) (%grid-text mask))))
 
 (defun sakura-background (world grid mask)
   (let ((width (world-width world))
@@ -140,10 +132,7 @@
                     (unless (char= glyph #\Space)
                       (setf (aref grid row column) glyph
                             (aref mask row column) #\g)))))))))))
-  (defun sakura-petals-picture (world grid mask phase) (dotimes (row (max 1 (floor (world-height world) 2)))
-    (dotimes (column (world-width world))
-      (when (zerop (mod (+ (- column phase) (* row 11)) 23))
-        (setf (aref grid row column) #\* (aref mask row column) #\p))))))
+  (defun sakura-petals-picture (world grid mask phase) (dotimes (row (max 1 (floor (world-height world) 2))) (dotimes (column (world-width world)) (when (and (not (sakura-weather-masked-p world row column)) (or (not (world-calm-p world)) (evenp row)) (zerop (mod (+ (- column phase) (* row 11)) 23))) (setf (aref grid row column) #\, (aref mask row column) #\m))))))
 
 (defun sakura-lantern-picture (world grid mask lit)
   (loop for x in '(28 34 40 61 67 73)
@@ -180,12 +169,19 @@
         (push mask masks)))
     (values (nreverse frames) (nreverse masks))))
 
-(defun sakura-layer (world kind count draw z)
-  (multiple-value-bind (frames masks) (sakura-frames world count draw)
-    (make-creature :world world :kind kind :frames frames :masks masks
-                   :role-styles (%resolve-roles (world-theme world) +sakura-roles+)
-                   :data (list :roles +sakura-roles+) :policy :none
-                   :x 0 :y 0 :dx 0 :dy 0 :z z)))
+(progn
+  (defun sakura-role-styles (world)
+    (let ((styles (%resolve-roles (world-theme world) +sakura-roles+)))
+      (setf (cdr (assoc #\b styles)) (background-style (world-theme world)))
+      styles))
+  (defun sakura-layer (world kind count draw z)
+    (multiple-value-bind (frames masks) (sakura-frames world count draw)
+      (when (eq kind :sakura-background)
+        (setf masks (mapcar (lambda (mask) (substitute #\b #\Space mask)) masks)))
+      (make-creature :world world :kind kind :frames frames :masks masks
+                     :role-styles (sakura-role-styles world)
+                     :data (list :roles +sakura-roles+) :policy :none
+                     :x 0 :y 0 :dx 0 :dy 0 :z z))))
 
 (defun sakura-actor (world kind &optional guest) (let ((*scene-palette* :sakura)) (let* ((art (ecase kind
                 (:duck-family (format nil "o>  o>  o>    _o>~%(_  (_  (_   (___/"))
@@ -233,7 +229,7 @@
           (if (or (= scene 3) (eq (world-weather world) :storm))
               2 (mod (floor elapsed 32) 2)))
     (setf (creature-frame-index tree) (if (= scene 1) (min 2 (floor phase 165)) 2)
-          (creature-frame-index petals) (mod (* elapsed (if (eq (world-weather world) :storm) 2 1)) 23)
+          (creature-frame-index petals) (mod (* (floor elapsed (if (world-calm-p world) 2 1)) (if (eq (world-weather world) :storm) 2 1)) 23)
           (creature-frame-index lantern) (cond ((< scene 5) 0) ((= scene 5) (min 6 (floor phase 82))) (t 6))
           (creature-frame-index moon) (cond ((< scene 3) 0) ((< scene 5) 1) ((and (= scene 5) (< phase 100)) 4) ((= scene 5) 2) (t 3))
           (entity-x (creature-entity raft)) (if (= scene 6) (floor (* (min phase 495) (max 1 (- (world-width world) 10))) 495) (mod (floor elapsed 4) (max 1 (- (world-width world) 12)))))
@@ -298,7 +294,7 @@
       (progn
         (add :sakura-tree 3 (lambda (grid mask index) (sakura-tree-picture world grid mask index)) 1)
         (add :sakura-reeds 3 (lambda (grid mask index) (sakura-reeds-picture world grid mask index)) 1))
-      (add :petal-curtain 23 (lambda (grid mask index) (sakura-petals-picture world grid mask index)) 3)
+      (add :petal-curtain 23 (lambda (grid mask index) (sakura-petals-picture world grid mask index)) 1)
       (progn
         (add :lantern 7 (lambda (grid mask index) (sakura-lantern-picture world grid mask index)) 4)
         (add :sakura-splash 2
@@ -336,11 +332,62 @@
       (world-refresh-hud world)))
   world)
 
-(dolist (kind +sakura-managed-kinds+)
-  (register-creature-restyler kind #'restyle-decor))
+(progn (dolist (kind +sakura-managed-kinds+) (register-creature-restyler kind (function restyle-decor))) (register-creature-restyler :sakura-background (lambda (world creature) (let ((*scene-palette* :sakura)) (%set-creature-colors creature :style (color-style :fg :theme (world-theme world)) :role-styles (sakura-role-styles world))))))
 
-(let ((definition (scene-definition-for :sakura)))
-  (setf (scene-definition-background definition) #'populate-sakura
-        (scene-definition-draw definition) #'sakura-advance
-        (scene-definition-status definition) #'sakura-status
-        (scene-definition-guest definition) #'sakura-guest))
+(progn
+  (defun sakura-weather-masked-p (world row column) (let ((x (floor (* column 80) (world-width world))) (y (floor (* row 23) (1- (world-height world))))) (or (and (<= 28 x 74) (<= y 10)) (and (<= 34 x 52) (<= 11 y 15)) (and (< x 13) (<= 16 y 20)))))
+  (defun sakura-weather-frames (world weather)
+    (%weather-frames
+     (1- (world-height world)) (world-width world)
+     (lambda (frame row column)
+       (unless (sakura-weather-masked-p world row column)
+         (let* ((spacing (if (eq weather :rain) 53 25))
+                (spacing (if (world-calm-p world) (* 2 spacing) spacing)))
+           (when (zerop (mod (+ column (* 11 row) (- (* 3 frame))) spacing))
+             (values (if (eq weather :rain) #\' #\/) #\m)))))))
+  (defun make-sakura-weather-sheet (world)
+    (let ((weather (world-weather world)))
+      (when (member weather '(:rain :storm))
+        (%make-cached-decor
+         world (if (eq weather :rain) :rain-sheet :storm-sheet)
+         (list :sakura-weather weather (world-width world) (world-height world) (world-calm-p world))
+         (lambda () (sakura-weather-frames world weather))
+         '((#\m :muted)) :z 1 :frame-period (if (world-calm-p world) 6 3)))))
+  (setf *scene-ambient*
+        (acons :sakura
+               (list
+                (make-ambient :kind :ambient-sakura-walker-a :layer :far :path :round-trip :speed 1 :period 370 :x 1 :y 8 :role :muted :frames (quote ("o/" "o\\")) :small-p t :reference-p t)
+                (make-ambient :kind :ambient-sakura-walker-b :layer :far :path :round-trip :speed 1/2 :period 860 :phase 103 :x 2 :y 9 :role :muted :frames (quote ("o*")) :small-p t :reference-p t)
+                (make-ambient :kind :ambient-sakura-bridge :layer :middle :path :arc :speed 1 :period 397 :x 4 :y 7 :amplitude 1 :role :muted :frames (quote ("o/" "o\\")) :scenes (quote (1 2 3 4 5)) :small-p t :reference-p t)
+                (make-ambient :kind :ambient-sakura-koi-a :layer :near :path :sine :speed 1 :period 263 :x 14 :y 21 :amplitude 1 :role :muted :frames '("><>" "<><") :small-p t :reference-p t)
+                (make-ambient :kind :ambient-sakura-koi-b :layer :near :path :sine :speed 1 :period 347 :phase 91 :x 30 :y 20 :amplitude 1 :role :muted :frames '("><>" "<><") :small-p t :reference-p t)
+                (make-ambient :kind :ambient-sakura-butterfly :layer :near :path :sine :speed 2 :period 211 :x 2 :y 4 :amplitude 1 :role :muted :frames '("x" "+") :scenes '(1 2 3) :small-p t :reference-p t)
+                (make-ambient :kind :ambient-sakura-boat :layer :middle :path :round-trip :speed 1/2 :period 431 :x 15 :y 18 :role :muted :frames '("o_/") :scenes '(3 4 5 6) :small-p t :reference-p t)
+                (make-ambient :kind :ambient-sakura-branch :layer :far :path :frames :speed 0 :period 19 :x 0 :y 3 :role :muted :frames (quote ("\\_." "-\\_" "\\__")) :small-p t :reference-p t))
+               (remove :sakura *scene-ambient* :key #'car)))
+  (progn
+  (defun sakura-kite (world)
+    (when (and (member (world-story-number world) '(1 2))
+               (not (sakura-find world :sakura-kite)))
+      (let ((*scene-palette* :sakura))
+        (%add-world-creature
+         world (make-creature :world world :kind :sakura-kite :frames '("<>" "X ")
+                              :x 4 :y 0 :z 1 :ttl 240 :policy :none
+                              :style (color-style :muted :theme (world-theme world))
+                              :data (list :tick (lambda (world creature)
+                                                  (if (member (world-story-number world) '(1 2))
+                                                      (setf (entity-x (creature-entity creature))
+                                                            (+ 4 (round (* 3 (sin (/ (world-tick world) 35.0))))))
+                                                      (setf (creature-removep creature) t)))))))))
+  (register-creature-restyler :sakura-kite
+    (lambda (world creature)
+      (let ((*scene-palette* :sakura))
+        (%set-creature-colors creature :style (color-style :muted :theme (world-theme world))))))
+  (setf *scene-guest-spawners*
+        (acons :sakura (list (list (quote (1 2)) (function sakura-kite) :isolated)) (remove :sakura *scene-guest-spawners* :key (function car))))
+  (let ((definition (scene-definition-for :sakura)))
+    (setf (scene-definition-background definition) #'populate-sakura
+          (scene-definition-draw definition) #'sakura-advance
+          (scene-definition-status definition) #'sakura-status
+          (scene-definition-guest definition) #'sakura-guest
+          (scene-definition-weather-sheet definition) #'make-sakura-weather-sheet))))
