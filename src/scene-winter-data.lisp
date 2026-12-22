@@ -25,7 +25,9 @@
     " .   '    _   .   '      .   .   '    _   .   '      .   .   '    _   .   '     "
     "  .    .   .   .  .   '   _   .    .   .   .  .   '   _   .    .   .   .  .   ' "
   )))
-  (setf *scene-ambient*
+  (progn
+  (defun register-winter-ambient ()
+    (setf *scene-ambient*
         (acons :winter
           (list (make-ambient :kind :ambient-winter-flock :layer :far :path :one-way :period 620 :speed -2 :x 79 :y 0 :role :far :frames (list (format nil "v   v~% vvv")) :scenes '(1 2 3 4 6) :small-p t :reference-p t)
             (make-ambient :kind :ambient-winter-flock-late :layer :far :path :one-way :period 617 :speed -2 :x 48 :y 0 :role :far :frames '("v  v v") :scenes '(5 6) :phase 153 :wrap-p t :small-p t :reference-p t)
@@ -38,4 +40,5 @@
             (make-ambient :kind :ambient-winter-fish-b :layer :near :path :sine :period 380 :speed 2 :x 39 :y 14 :amplitude 1 :role :snowdim :frames '("~<>~") :scenes '(2) :phase 71 :small-p t :reference-p t)
             (make-ambient :kind :ambient-winter-lanterns :layer :middle :path :one-way :period 409 :speed -6/5 :x 40 :y 19 :role :muted :frames '("*o *o *o") :scenes '(5 6) :small-p t :reference-p t)
             (make-ambient :kind :ambient-winter-aurora :layer :far :path :frames :period 31 :speed 0 :x 20 :y 1 :role :far :frames '("~ ~~~ ~" "~~ ~ ~~" "~~~ ~ ~" "~ ~~ ~~") :scenes '(6) :small-p t :reference-p t))
-          (remove :winter *scene-ambient* :key #'car)))
+          (remove :winter *scene-ambient* :key #'car))))
+  (register-winter-ambient))
