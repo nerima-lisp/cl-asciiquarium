@@ -164,7 +164,7 @@
                (required (remove-if-not
                           (lambda (creature)
                             (member (cl-asciiquarium::creature-kind creature)
-                                    '(:sakura-tree :petal-raft :duck-family :koi :lantern)))
+                                    '(:sakura-tree :sakura-bridge-overlay :petal-raft :duck-family :koi :lantern)))
                           creatures)))
           (draw-world actual world)
           (unwind-protect

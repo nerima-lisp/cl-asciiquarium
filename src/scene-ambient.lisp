@@ -1,8 +1,8 @@
 (in-package #:cl-asciiquarium)
 
-(defstruct (ambient (:constructor %make-ambient)) kind layer path speed period phase scenes role frames x y amplitude small-p reference-p wrap-p (start-phase 0) start-scene)
+(defstruct (ambient (:constructor %make-ambient)) kind layer path speed period phase scenes role frames x y amplitude small-p reference-p wrap-p frame-selector (start-phase 0) start-scene)
 
-(defun make-ambient (&key kind layer path (speed 1) period (phase 0) (scenes '(1 2 3 4 5 6)) role frames (x 0) (y 0) (amplitude 1) small-p reference-p wrap-p (start-phase 0) start-scene)
+(defun make-ambient (&key kind layer path (speed 1) period (phase 0) (scenes '(1 2 3 4 5 6)) role frames (x 0) (y 0) (amplitude 1) small-p reference-p wrap-p frame-selector (start-phase 0) start-scene)
   (unless (and (keywordp kind) (uiop:string-prefix-p "AMBIENT-" (symbol-name kind))
                (member layer '(:far :middle :near))
                (member path '(:one-way :round-trip :sine :arc :frames))
@@ -10,12 +10,12 @@
                (integerp phase) (every (lambda (scene) (member scene '(1 2 3 4 5 6))) scenes)
                (member role '(:muted :far :snowdim)) (consp frames)
                (every #'stringp frames) (realp x) (realp y)
-               (realp amplitude) (not (minusp amplitude))
+               (realp amplitude) (not (minusp amplitude)) (or (null frame-selector) (functionp frame-selector))
                (and (integerp start-phase) (or (null start-scene) (member start-scene scenes))) (<= 0 start-phase 549))
     (error "Invalid ambient declaration: ~S" kind))
   (%make-ambient :kind kind :layer layer :path path :speed speed :period period
                  :phase phase :scenes scenes :role role :frames frames
-                 :x x :y y :amplitude amplitude :small-p small-p :reference-p reference-p :wrap-p wrap-p :start-phase start-phase :start-scene start-scene))
+                 :x x :y y :amplitude amplitude :small-p small-p :reference-p reference-p :wrap-p wrap-p :frame-selector frame-selector :start-phase start-phase :start-scene start-scene))
 
 (defvar *scene-ambient* nil)
 
@@ -106,9 +106,7 @@
                            (mod (floor (+ (world-story-elapsed world) (ambient-phase ambient))
                                        (ambient-period ambient))
                                 (length (ambient-frames ambient))))))
-            (unless (and (= x (creature-x creature)) (= y (creature-y creature))
-                         (= frame (creature-frame-index creature)))
-              (setf (entity-x (creature-entity creature)) x
+            (progn (when (ambient-frame-selector ambient) (setf frame (funcall (ambient-frame-selector ambient) world ambient frame))) (unless (and (= x (creature-x creature)) (= y (creature-y creature)) (= frame (creature-frame-index creature))) (setf (entity-x (creature-entity creature)) x
                     (entity-y (creature-entity creature)) y
                     (creature-frame-index creature) frame)
-              (incf (world-render-change-count world)))))))))
+              (incf (world-render-change-count world))))))))))
