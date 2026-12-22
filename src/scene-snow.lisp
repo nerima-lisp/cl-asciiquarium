@@ -89,7 +89,16 @@
 (defun snow-controller (world)
   (find :snow-controller (world-%creatures world) :key #'creature-kind))
 
-(defun populate-snow-background (world) (populate-scene-background world) (let ((controller (snow-controller world))) (if controller (%set-creature-frames controller (snow-cover-frames world)) (setf controller (make-creature :world world :kind :snow-controller :frames (snow-cover-frames world) :x 0 :y 0 :z 1 :policy :none :style (world-style world :white) :data (list :weather (world-weather world) :duration 0)))) (setf (creature-frame-index controller) (world-snow-level world)) (unless (snow-controller world) (%add-world-creature world controller))))
+(defun snow-cover-style (world)
+  (let ((*scene-palette* (world-scene world)))
+    (color-style :particle :theme (world-theme world))))
+
+(register-creature-restyler
+ :snow-controller
+ (lambda (world creature)
+   (%set-creature-colors creature :style (snow-cover-style world))))
+
+(defun populate-snow-background (world) (populate-scene-background world) (let ((controller (snow-controller world))) (if controller (%set-creature-frames controller (snow-cover-frames world)) (setf controller (make-creature :world world :kind :snow-controller :frames (snow-cover-frames world) :x 0 :y 0 :z 1 :policy :none :style (snow-cover-style world) :data (list :weather (world-weather world) :duration 0)))) (setf (creature-frame-index controller) (world-snow-level world)) (unless (snow-controller world) (%add-world-creature world controller))))
 
 (defun reset-snow-clock (world weather)
   (let ((controller (snow-controller world)))

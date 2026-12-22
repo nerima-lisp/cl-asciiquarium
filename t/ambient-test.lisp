@@ -96,11 +96,11 @@
                  (unless (and (member (apply #'style-fg fg) style :test #'equal)
                               (member (apply #'cl-tty-kit:style-bg bg) style :test #'equal))
                    (error "Incorrect ambient style: ~S" style)))))
-        (check-style '(143 170 187) '(15 34 48))
+        (check-style '(143 170 187) '(20 40 56))
         (dotimes (tick 1110) (world-advance world))
-        (check-style '(122 143 162) '(11 20 32))
+        (check-style '(122 143 162) '(33 27 50))
         (dotimes (tick 1100) (world-advance world))
-        (check-style '(112 122 154) '(10 13 24)))))
+        (check-style '(112 122 154) '(12 18 38)))))
   (it "rejects a color role absent from the scene palette"
     (let* ((declaration (cl-asciiquarium::make-ambient
                          :kind :ambient-invalid-role :layer :far :path :frames
@@ -198,26 +198,26 @@
 (progn
 (describe "christmas declaration values"
   (it "fixes both clouds" (check-christmas-declarations
-    '((:ambient-cloud-a :far :one-way 2/5 460 (1 2 3 4 5 6) :far)
-      (:ambient-cloud-b :far :one-way 2/5 380 (1 2 3 4 5 6) :far))))
+    '((:ambient-cloud-a :far :one-way 2/5 460 (1 2 3 4 5 6) :cloud)
+      (:ambient-cloud-b :far :one-way 2/5 380 (1 2 3 4 5 6) :cloud))))
   (it "fixes the cat" (check-christmas-declarations
-    '((:ambient-cat :middle :sine 3/2 260 (2 3 4 5 6) :muted))))
+    '((:ambient-cat :middle :sine 3/2 260 (2 3 4 5 6) :person))))
   (it "fixes both villagers" (check-christmas-declarations
-    '((:ambient-villager-a :middle :round-trip 3/4 340 (2 3 4 5 6) :muted)
-      (:ambient-villager-b :middle :round-trip 3/4 580 (2 3 4 5 6) :muted))))
+    '((:ambient-villager-a :middle :round-trip 3/4 340 (2 3 4 5 6) :person)
+      (:ambient-villager-b :middle :round-trip 3/4 580 (2 3 4 5 6) :person))))
   (it "fixes all four skaters" (check-christmas-declarations
-    '((:ambient-skater-a :middle :sine 3/2 260 (1 2 3 4 5 6) :far)
-      (:ambient-skater-b :middle :sine 3/2 340 (1 2 3 4 5 6) :far)
-      (:ambient-skater-c :middle :sine 3/2 380 (1) :far)
-      (:ambient-skater-d :middle :sine 3/2 460 (1) :far))))
+    '((:ambient-skater-a :middle :sine 3/2 260 (1 2 3 4 5 6) :person)
+      (:ambient-skater-b :middle :sine 3/2 340 (1 2 3 4 5 6) :person)
+      (:ambient-skater-c :middle :sine 3/2 380 (1) :person)
+      (:ambient-skater-d :middle :sine 3/2 460 (1) :person))))
   (it "fixes the dog" (check-christmas-declarations
-    '((:ambient-dog :near :round-trip 2 220 (3 4 5 6) :muted))))
+    '((:ambient-dog :near :round-trip 2 220 (3 4 5 6) :person))))
   (it "fixes the reindeer" (check-christmas-declarations
-    '((:ambient-reindeer :far :one-way -3/2 290 (3 5) :far))))
+    '((:ambient-reindeer :far :one-way -3/2 290 (3 5) :person))))
   (it "fixes all three smoke plumes" (check-christmas-declarations
-    '((:ambient-smoke-a :middle :frames 0 13 (1 2 3 4 5 6) :far)
-      (:ambient-smoke-b :middle :frames 0 17 (1 2 3 4 5 6) :far)
-      (:ambient-smoke-c :middle :frames 0 19 (1 2 3 4 5 6) :far))))
+    '((:ambient-smoke-a :middle :frames 0 13 (1 2 3 4 5 6) :cloud)
+      (:ambient-smoke-b :middle :frames 0 17 (1 2 3 4 5 6) :cloud)
+      (:ambient-smoke-c :middle :frames 0 19 (1 2 3 4 5 6) :cloud))))
   (it "wraps clouds at the screen edge"
     (let* ((declarations (cdr (assoc :christmas cl-asciiquarium::*scene-ambient*)))
            (cloud (find :ambient-cloud-a declarations :key #'cl-asciiquarium::ambient-kind)))

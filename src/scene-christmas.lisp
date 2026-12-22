@@ -8,40 +8,66 @@
 (defun christmas-find (world kind)
   (find kind (world-%creatures world) :key #'creature-kind))
 
+(defun christmas-ground-role (x y glyph)
+  (let ((line (nth y +christmas-reference-ground+)))
+    (flet ((tree-edge-p ()
+             (and (find glyph "/\\")
+                  (or (and (plusp x) (char= (char line (1- x)) #\^))
+                      (and (< x 79) (char= (char line (1+ x)) #\^))))))
+      (cond ((char= glyph #\^) (if (= y 12) #\v #\f))
+            ((and (<= 6 y 8) (tree-edge-p)) #\f)
+            ((find glyph ".,':;") #\s)
+            ((and (= y 4) (find glyph "~(")) #\c)
+            ((<= y 6) #\m)
+            ((and (= y 8) (find glyph "[o]")) #\w)
+            ((<= y 11) (cond ((find glyph "|=+-") #\a) ((= y 7) #\m) (t #\g)))
+            ((and (<= y 14) (find glyph "~-")) #\v)
+            (t #\g)))))
+
 (defun christmas-grid (world)
   (let* ((width (world-width world))
          (height (1- (world-height world)))
-         (grid (make-array (list height width) :initial-element #\Space)))
+         (grid (make-array (list height width) :initial-element #\Space))
+         (mask (make-array (list height width) :initial-element #\Space)))
     (dotimes (y height)
       (dotimes (x width)
         (let* ((source-y (floor (* y 23) height))
-               (glyph (char (nth source-y +christmas-reference-ground+)
-                            (floor (* x 80) width))))
-          (setf (aref grid y x)
-                (if (and (> width 80) (>= source-y 12) (char= glyph #\Space)
-                         (zerop (mod (+ (* 3 x) (* 11 y)) 4)))
-                    #\. glyph)))))
+               (source-x (floor (* x 80) width))
+               (glyph (char (nth source-y +christmas-reference-ground+) source-x)))
+          (cond ((and (> width 80) (>= source-y 12) (char= glyph #\Space)
+                      (zerop (mod (+ (* 3 x) (* 11 y)) 4)))
+                 (setf (aref grid y x) #\. (aref mask y x) #\s))
+                ((char/= glyph #\Space)
+                 (setf (aref grid y x) glyph
+                       (aref mask y x) (christmas-ground-role source-x source-y glyph)))))))
     (when (< width 80)
       (let ((column (floor (* width 11) 60))
             (row (floor (* height 5) 17)))
         (loop for character across "[o]" for offset from 0
               do (when (and (< row height) (< (+ column offset) width))
-                   (setf (aref grid row (+ column offset)) character)))
+                   (setf (aref grid row (+ column offset)) character
+                         (aref mask row (+ column offset)) #\w)))
         (loop for offset from 1 to 3
               do (when (and (< (+ row offset) height) (< (1+ column) width))
-                   (setf (aref grid (+ row offset) (1+ column)) #\|)))))
-    (%grid-text grid)))
+                   (setf (aref grid (+ row offset) (1+ column)) #\|
+                         (aref mask (+ row offset) (1+ column)) #\a)))))
+    (values (%grid-text grid) (%grid-text mask))))
 
 (defun christmas-coordinate (world x y)
   (values (floor (* x (world-width world)) 80)
           (floor (* y (1- (world-height world))) 23)))
 
-(defun christmas-actor (world kind art x y &key (z 1) ttl (dx 0) data (role :fg))
+(defun christmas-actor (world kind art x y &key (z 1) ttl (dx 0) data (role :fg) mask)
   (multiple-value-bind (column row) (christmas-coordinate world x y)
     (let ((*scene-palette* :christmas))
       (make-creature :world world :kind kind :frames (list art)
+                     :masks (and mask (list mask))
+                     :role-styles (and mask (%scene-role-styles (world-theme world)))
                      :x column :y row :z z :dx dx :ttl ttl :data data
                      :policy :none :style (color-style role :theme (world-theme world))))))
+
+(defun christmas-sky-mask (art role)
+  (%char-mask art (constantly role)))
 
 (defun christmas-sky-art (world objects)
   (let* ((width (world-width world))
@@ -61,7 +87,13 @@
   (format nil "     ✦~%    /o\\~%   /_o_\\~%   /^ o\\~%  /^o^ ^\\~% /o__o__o\\~%  /^ o ^\\~% /^o^ ^ o\\~%/_o__o__o_\\~%    [_]"))
 
 (defun christmas-tree (world)
-  (christmas-actor world :xmas-tree (christmas-tree-art) 53 2 :z 2 :role :tree))
+  (let ((art (christmas-tree-art)))
+    (christmas-actor world :xmas-tree art 53 2 :z 2 :role :tree
+                     :mask (%char-mask art (lambda (character)
+                                             (case character
+                                               ((#\✦ #\o) #\w)
+                                               ((#\[ #\]) #\a)
+                                               (t #\f)))))))
 
 (defun christmas-lights (world)
   (multiple-value-bind (x y) (christmas-coordinate world 53 2)
@@ -78,21 +110,46 @@
                      :x x :y y :z 3 :policy :none
                      :frame-period (blink-frame-period world 25)))))
 
+(defun christmas-house-mask (art)
+  (let ((line 0))
+    (map 'string (lambda (character)
+                   (cond ((char= character #\Newline) (incf line) character)
+                         ((char= character #\Space) character)
+                         ((find character "[*]o") #\w)
+                         ((char= character #\@) #\f)
+                         ((or (< line 2) (char= character #\#)) #\r)
+                         (t #\a)))
+         art)))
+
 (defun christmas-house (world x)
   (multiple-value-bind (column row) (christmas-coordinate world x 8)
-    (let ((*scene-palette* :christmas))
+    (let ((*scene-palette* :christmas)
+          (frames (list (format nil " .~~~~~~~~~~~~~~.~%/o_o_o_o_o\\~% |[] @ []|~% |__|#|__|")
+                        (format nil " .~~~~~~~~~~~~~~.~%/o_o_o_o_o\\~% |[*]@[*]|~% |__|#|__|"))))
       (make-creature :world world :kind :house
-                     :frames (list (format nil " .~~~~~~~~~~~~~~.~%/o_o_o_o_o\\~% |[] @ []|~% |__|#|__|")
-                                   (format nil " .~~~~~~~~~~~~~~.~%/o_o_o_o_o\\~% |[*]@[*]|~% |__|#|__|"))
+                     :frames frames
+                     :masks (mapcar #'christmas-house-mask frames)
+                     :role-styles (%scene-role-styles (world-theme world))
                      :x column :y row :z 1 :policy :none
                      :data (list :house-index (floor x 14))
-                     :style (color-style :window :theme (world-theme world))))))
+                     :style (color-style :wall :theme (world-theme world))))))
 
 (defun christmas-sleigh (world guest)
-  (let ((sleigh (christmas-actor world :sleigh
-                   (format nil "  _#.[+]     Y      Y~%\\_(o)__/~~~~~~==o>~~~~~~==o>")
-                   0 0 :z 3 :ttl (and guest 495)
-                   :data (list :guest guest :start-tick (world-tick world)) :role :red)))
+  (let* ((art (format nil "  _#.[+]     Y      Y~%\\_(o)__/~~~~~~==o>~~~~~~==o>"))
+         (sleigh (christmas-actor world :sleigh art 0 0 :z 3 :ttl (and guest 495)
+                   :data (list :guest guest :start-tick (world-tick world)) :role :red
+                   :mask (let ((column -1) (line 0))
+                           (map 'string (lambda (character)
+                                          (incf column)
+                                          (cond ((char= character #\Newline)
+                                                 (setf column -1) (incf line) character)
+                                                ((char= character #\Space) character)
+                                                ((and (zerop line) (<= 5 column 7)) #\w)
+                                                ((or (char= character #\Y)
+                                                     (and (= line 1) (>= column 8)))
+                                                 #\p)
+                                                (t #\r)))
+                                art)))))
     (setf (entity-x (creature-entity sleigh)) -12)
     sleigh))
 
@@ -122,16 +179,24 @@
 
 (defun christmas-child (world kind)
   (multiple-value-bind (x y) (christmas-coordinate world 45 12)
-    (let ((*scene-palette* :christmas))
+    (let ((*scene-palette* :christmas)
+          (frames (if (eq kind :hat-child)
+                      (list (format nil "  _#.~%  <o)~%\\=====")
+                            (format nil "_#.~%(o>~%/ \\"))
+                      (list (format nil "  .-.~%  <o)~%\\=====")
+                            (format nil ".-.~%(o>~%/ \\")))))
       (make-creature :world world :kind kind
-                     :frames (if (eq kind :hat-child)
-                                 (list (format nil "  _#.~%  <o)~%\\=====")
-                                       (format nil "_#.~%(o>~%/ \\"))
-                                 (list (format nil "  .-.~%  <o)~%\\=====")
-                                       (format nil ".-.~%(o>~%/ \\")))
+                     :frames frames
+                     :masks (mapcar (lambda (art)
+                                      (%char-mask art (lambda (character)
+                                                        (case character
+                                                          (#\# #\r)
+                                                          (#\= #\a)
+                                                          (t #\p)))))
+                                    frames)
+                     :role-styles (%scene-role-styles (world-theme world))
                      :x x :y y :z 3 :policy :none
-                     :style (color-style (if (eq kind :hat-child) :red :muted)
-                                         :theme (world-theme world))))))
+                     :style (color-style :person :theme (world-theme world))))))
 
 (defun christmas-snowman (world)
   (multiple-value-bind (x y) (christmas-coordinate world 22 16)
@@ -288,13 +353,12 @@
                                               (floor (* left (world-width world)) 80)
                                               (min (1- (world-width world))
                                                    (floor (* right (world-width world)) 80))))))
-  (%add-world-creature world
-                       (christmas-actor world :christmas-ground
-                                        (christmas-grid world) 0 0 :z 0 :role :muted))
-  (let ((*scene-palette* :christmas))
+  (multiple-value-bind (art mask) (christmas-grid world)
     (%add-world-creature world
-      (make-creature :world world :kind :christmas-sky
-                     :frames (list
+                         (christmas-actor world :christmas-ground art 0 0
+                                          :z 0 :role :ground :mask mask)))
+  (let ((*scene-palette* :christmas))
+    (let ((frames (list
                               (christmas-sky-art world '((71 0 "\\ | /") (71 0 "- O -" 1) (71 0 "/ | \\" 2)))
                               (christmas-sky-art world '((69 4 ".-''-.") (68 4 "(      )" 1)))
                               (christmas-sky-art world '((0 0 ".") (14 0 "*") (29 0 ".") (43 0 "*")
@@ -304,9 +368,14 @@
                                                          (72 0 "`-'" 2) (11 3 ".") (25 3 "*")
                                                          (40 3 ".") (5 4 ".") (19 4 "*")
                                                          (34 4 ".") (48 4 "*")))
-                              (christmas-sky-art world '((72 0 "`-'" 2))))
-                     :x 0 :y 0
-                     :z 1 :policy :none :style (color-style :fg :theme (world-theme world)))))
+                              (christmas-sky-art world '((72 0 "`-'" 2))))))
+      (%add-world-creature world
+        (make-creature :world world :kind :christmas-sky
+                       :frames frames
+                       :masks (mapcar #'christmas-sky-mask frames '(#\w #\c #\o #\o))
+                       :role-styles (%scene-role-styles (world-theme world))
+                       :x 0 :y 0
+                       :z 1 :policy :none :style (color-style :fg :theme (world-theme world))))))
   (%add-world-creature world (christmas-tree world))
   (%add-world-creature world (christmas-lights world))
   (dolist (x (if (< (world-width world) 80) '(0 19) '(0 14 28)))
@@ -325,12 +394,15 @@
      (let ((*scene-palette* :christmas))
        (%set-creature-colors creature
         :style (color-style (case (creature-kind creature)
-                              ((:christmas-ground :christmas-child) :muted)
+                              (:christmas-ground :ground)
+                              (:christmas-child :person)
+                              (:hat-child :person)
                               (:xmas-tree :tree)
-                              (:house :window)
+                              (:house :wall)
                               (:christmas-sky :fg)
                               (otherwise :red))
-                            :theme (world-theme world)))))))
+                            :theme (world-theme world))
+        :role-styles (%scene-role-styles (world-theme world)))))))
 (register-creature-restyler :christmas-lights #'restyle-decor)
 
 (progn

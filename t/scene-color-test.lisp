@@ -1,0 +1,81 @@
+(in-package #:cl-asciiquarium/test)
+
+(defun scene-color-luminance (rgb)
+  (destructuring-bind (red green blue) rgb
+    (flet ((linear (channel)
+             (let ((value (/ channel 255d0)))
+               (if (<= value 0.04045d0)
+                   (/ value 12.92d0)
+                   (expt (/ (+ value 0.055d0) 1.055d0) 2.4d0)))))
+      (+ (* 0.2126d0 (linear red)) (* 0.7152d0 (linear green)) (* 0.0722d0 (linear blue))))))
+
+(defun scene-color-contrast (a b)
+  (let ((x (scene-color-luminance a))
+        (y (scene-color-luminance b)))
+    (/ (+ (max x y) 0.05d0) (+ (min x y) 0.05d0))))
+
+(defun scene-color-frame-colors (screen width height)
+  (let ((colors '()))
+    (dotimes (y height colors)
+      (dotimes (x width)
+        (let ((cell (screen-cell screen x y)))
+          (dolist (item (cl-tty-kit:cell-style cell))
+            (when (and (consp item) (member (first item) '(:fg :bg))
+                       (or (eq (first item) :bg) (char/= (cell-char cell) #\Space)))
+              (pushnew (rest item) colors :test #'equal))))))))
+
+(describe "land scene role colors"
+  (it "keeps every role readable on every time-of-day background"
+    (dolist (scene '(:christmas :winter))
+      (dolist (theme '(:coral :abyss :moonlight))
+        (flet ((color (role) (cl-asciiquarium::scene-palette-color scene theme role)))
+          (loop for (nil role) in cl-asciiquarium::+scene-mask-roles+
+                do (expect (color role) :to-be-truthy)
+                   (expect (>= (scene-color-contrast (color role) (color :bg)) 2.5d0)
+                           :to-be-truthy))))))
+  (it "keeps particles below the focal color and water below people and animals"
+    (dolist (scene '(:christmas :winter))
+      (dolist (theme '(:coral :abyss :moonlight))
+        (flet ((light (role)
+                 (scene-color-luminance
+                  (cl-asciiquarium::scene-palette-color scene theme role))))
+          (expect (< (light :particle) (light :window)) :to-be-truthy)
+          (expect (< (light :particle) (light :forest)) :to-be-truthy)
+          (expect (< (light :water) (light :person)) :to-be-truthy)
+          (expect (< (light :water) (light :window)) :to-be-truthy)))))
+  (it "draws each land scene with several role colors and at most eighteen colors"
+    (let ((cl-asciiquarium::*color-mode* :truecolor))
+      (dolist (scene '(:christmas :winter))
+        (dolist (weather '(:clear :snow :blizzard))
+          (let ((world (make-world :scene scene :width 80 :height 24))
+                (screen (make-screen 80 24)))
+            (cl-asciiquarium::world-change-weather world weather)
+            (setf (cl-asciiquarium::world-weather-at world) 100000)
+            (dotimes (tick 3300)
+              (world-advance world)
+              (when (= (mod tick 550) 275)
+                (draw-world screen world)
+                (let ((count (length (scene-color-frame-colors screen 80 24))))
+                  (expect (<= 10 count 18) :to-be-truthy)))))))))
+  (it "keeps settled snow in the particle color across time-of-day changes"
+    (let ((cl-asciiquarium::*color-mode* :truecolor))
+      (dolist (scene '(:christmas :winter))
+        (let ((world (make-world :scene scene :width 80 :height 24)))
+          (dolist (theme '(:coral :abyss :moonlight))
+            (cl-asciiquarium::world-set-theme world theme)
+            (let ((cl-asciiquarium::*scene-palette* scene))
+              (expect (cl-asciiquarium::creature-style
+                       (find :snow-controller (cl-asciiquarium::world-%creatures world)
+                             :key #'cl-asciiquarium::creature-kind))
+                      :to-equal (cl-asciiquarium::color-style :particle :theme theme))))))))
+  (it "keeps the christmas snowman in the text color across time-of-day changes"
+    (let ((cl-asciiquarium::*color-mode* :truecolor)
+          (world (make-world :scene :christmas :width 80 :height 24)))
+      (setf (cl-asciiquarium::world-tick world) 1100)
+      (cl-asciiquarium::advance-christmas world)
+      (cl-asciiquarium::world-set-theme world :moonlight)
+      (let ((cl-asciiquarium::*scene-palette* :christmas))
+        (expect (cl-asciiquarium::creature-style
+                 (find :snowman (cl-asciiquarium::world-%creatures world)
+                       :key #'cl-asciiquarium::creature-kind))
+                :to-equal (cl-asciiquarium::color-style :fg :theme :moonlight))))))

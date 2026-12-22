@@ -112,6 +112,25 @@ because reading them through CREATURE-FRAMES or CREATURE-ART copies them."
       (dotimes (column width)
         (write-char (char motif (mod (+ column phase) length)) out)))))
 
+(defparameter +scene-mask-roles+
+  '((#\m :mountain) (#\c :cloud) (#\f :forest) (#\r :roof) (#\a :wall)
+    (#\w :window) (#\p :person) (#\v :water) (#\g :ground) (#\s :particle)
+    (#\o :moon))
+  "Mask characters of the land scenes' art, and the palette role each one paints.")
+
+(defun %scene-role-styles (theme)
+  (%resolve-roles theme +scene-mask-roles+))
+
+(defun %char-mask (text role-function)
+  "Return a mask for TEXT giving each non-space character the mask character
+ROLE-FUNCTION returns for it, keeping TEXT's spaces and line breaks."
+  (map 'string
+       (lambda (character)
+         (if (member character '(#\Space #\Newline))
+             character
+             (funcall role-function character)))
+       text))
+
 (defun %glyph-mask (text role)
   "Return a mask for TEXT that gives every non-space character ROLE, keeping
 TEXT's spaces and line breaks."

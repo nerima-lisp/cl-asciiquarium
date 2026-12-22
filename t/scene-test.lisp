@@ -127,8 +127,8 @@
                 :to-equal '(:coral 1)))))
   (describe "scene worlds"
   (it "uses the storyboard background colors for all three scenes and dayparts"
-    (dolist (case '((:christmas ((14 38 41) (8 21 33) (10 13 24)))
-                    (:winter ((15 34 48) (11 20 32) (10 13 24)))
+    (dolist (case '((:christmas ((20 40 56) (33 27 50) (12 18 38)))
+                    (:winter ((20 40 56) (33 27 50) (12 18 38)))
                     (:sakura ((19 32 42) (26 22 38) (10 12 22)))))
       (let ((scene (first case)))
         (expect (mapcar (lambda (theme) (cl-asciiquarium::scene-palette-color scene theme :bg))
@@ -188,7 +188,7 @@
             (expect (cl-asciiquarium::world-weather world) :to-be (nth index next-order))
             (cl-asciiquarium::world-advance-weather world)
             (expect (cl-asciiquarium::world-weather world) :to-be (nth (mod (1+ index) 3) next-order)))))))
-  (it "defines three role-complete palettes of at most ten colors per land scene"
+  (it "defines three role-complete palettes within each land scene's color limit"
     (dolist (name '(:christmas :winter :sakura))
       (let ((palettes (cl-asciiquarium::scene-definition-palettes
                        (cl-asciiquarium::scene-definition-for name))))
@@ -200,7 +200,7 @@
             (expect (<= (length (remove-duplicates
                                  (loop for (role color) on entries by #'cddr collect color)
                                  :test #'equal))
-                        10)
+                        (if (eq name :sakura) 10 18))
                     :to-be-truthy))))))
   (it "changes automatic time at the correct story boundaries"
     (let ((world (make-world :scene :winter)))

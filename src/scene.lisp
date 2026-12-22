@@ -25,6 +25,25 @@
           collect (cons theme (make-ground-palette colors))))
   (defun scene-palette-color (scene theme role)
     (getf (cdr (assoc theme (scene-definition-palettes (scene-definition-for scene)))) role)))
+  (defparameter +scene-role-colors+
+    '(:mountain (193 165 239) :cloud (145 201 244) :forest (37 222 121)
+      :roof (255 107 80) :wall (242 189 130) :window (255 211 106)
+      :person (255 157 69) :sakura (255 100 165) :water (0 168 198)
+      :particle (83 103 121) :ground (182 217 239) :bridge (244 124 102)
+      :moon (255 240 170)))
+  (defparameter +land-backgrounds+ '((20 40 56) (33 27 50) (12 18 38)))
+  (defun make-land-palettes (day dusk night aliases)
+    (apply #'make-ground-palettes
+           (loop for (muted accent) in (list day dusk night)
+                 for bg in +land-backgrounds+
+                 collect (let ((roles (list* :bg bg :hudbg '(37 53 71) :fg '(221 234 244)
+                                             :muted muted :accent accent
+                                             (loop for (role color) on +scene-role-colors+ by #'cddr
+                                                   unless (member role '(:sakura :bridge))
+                                                     nconc (list role color)))))
+                           (append roles
+                                   (loop for (alias role) on aliases by #'cddr
+                                         nconc (list alias (getf roles role))))))))
   (defparameter +scene-definitions+
   (list
    (make-scene-definition :name :aquarium :weather '(:clear :rain :storm)
@@ -33,18 +52,21 @@
                           :background 'populate-background :draw 'populate-background
                           :status 'hud-sprite :guest 'world-spawn-random-guest)
    (make-scene-definition :name :christmas :public-kinds '(:xmas-tree :sleigh :present :hat-child :snowman :house) :weather '(:clear :snow :blizzard)
-                          :palettes (make-ground-palettes
-                                     '(:bg (14 38 41) :hudbg (20 53 56) :fg (234 244 240) :muted (143 179 173) :ambient (40 80 78) :far (29 61 62) :tree (65 176 110) :gold (255 209 102) :red (255 107 91) :window (201 180 130))
-                                     '(:bg (8 21 33) :hudbg (15 35 51) :fg (211 227 238) :muted (127 152 171) :ambient (30 58 82) :far (21 43 63) :tree (47 158 108) :gold (242 184 75) :red (232 100 92) :window (188 154 94))
-                                     '(:bg (10 13 24) :hudbg (18 24 48) :fg (220 226 239) :muted (128 137 166) :ambient (40 49 82) :far (27 34 64) :tree (63 163 108) :gold (255 209 102) :red (229 83 75) :window (184 149 90)))
+                          :palettes (make-land-palettes
+                                     '((143 179 173) (255 209 102))
+                                     '((127 152 171) (242 184 75))
+                                     '((128 137 166) (255 209 102))
+                                     '(:tree :forest :red :roof :gold :window :live :window :far :particle))
                           :ascii '+ascii-substitutions+ :weather-sheet 'make-scene-weather-sheet
                           :background 'populate-scene-background :draw 'scene-no-advance
                           :status 'hud-sprite :guest 'scene-no-guest :state :snow)
    (make-scene-definition :name :winter :public-kinds '(:frozen-lake :fisher :snowman :fox :hare :cabin) :weather '(:clear :snow :blizzard)
-                          :palettes (make-ground-palettes
-                                     '(:bg (15 34 48) :hudbg (24 50 69) :icebg (24 50 69) :fg (242 247 250) :snow (242 247 250) :muted (143 170 187) :drift (143 170 187) :snowdim (69 97 116) :far (46 71 91) :accent (207 240 250) :ice (207 240 250) :waterhi (207 240 250) :water (47 163 214) :focal (255 209 102) :fish (255 209 102) :live (255 209 102) :ember (168 132 80) :aurora (47 163 214))
-                                     '(:bg (11 20 32) :hudbg (20 33 47) :icebg (20 33 47) :fg (220 230 240) :snow (220 230 240) :muted (122 143 162) :drift (122 143 162) :snowdim (60 80 98) :far (42 59 80) :accent (167 220 240) :ice (167 220 240) :waterhi (167 220 240) :water (62 156 201) :focal (242 184 75) :fish (242 184 75) :live (242 184 75) :ember (154 106 58) :aurora (62 156 201))
-                                     '(:bg (10 13 24) :hudbg (19 26 48) :icebg (19 26 48) :fg (220 226 239) :snow (220 226 239) :muted (112 122 154) :drift (112 122 154) :snowdim (50 58 87) :far (34 42 69) :accent (198 212 238) :ice (198 212 238) :waterhi (198 212 238) :water (91 125 192) :focal (232 217 168) :fish (232 217 168) :live (232 217 168) :ember (138 122 80) :aurora (91 125 192)))
+                          :palettes (make-land-palettes
+                                     '((143 170 187) (207 240 250))
+                                     '((122 143 162) (167 220 240))
+                                     '((112 122 154) (198 212 238))
+                                     '(:far :particle :snowdim :particle :focal :window :live :window
+                                       :ice :water :waterhi :water))
                           :ascii '+ascii-substitutions+ :weather-sheet 'make-scene-weather-sheet
                           :background 'populate-scene-background :draw 'scene-no-advance
                           :status 'hud-sprite :guest 'scene-no-guest :state :snow)

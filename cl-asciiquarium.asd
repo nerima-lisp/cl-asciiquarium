@@ -135,6 +135,7 @@ repository. SBCL only."
                (:file "visibility-test")
                (:file "ascii-substitution-test")
                (:file "scene-test")
+               (:file "scene-color-test")
                (:file "sakura-test")
                (:file "winter-test")
                (:file "christmas-test")
