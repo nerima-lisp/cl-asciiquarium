@@ -190,6 +190,32 @@
                                         :x 0 :y 2 :dx 1 :dy 0 :ttl (world-width world)
                                         :z 2 :policy :none :style (world-style world :white))))
   world)
+  (defun winter-ambient-guest (world kind art speed ttl)
+    (when (and (member (world-story-number world) '(5 6))
+               (notany (lambda (creature)
+                         (member (creature-kind creature) '(:winter-shooting-star :winter-owl)))
+                       (world-%creatures world)))
+      (let ((*scene-palette* :winter))
+        (%add-world-creature
+         world (make-creature :world world :kind kind :frames (list art)
+                              :x 0 :y 0 :dx speed :dy 0 :ttl ttl :z 1 :policy :none
+                              :style (color-style :far :theme (world-theme world))
+                              :data (list :tick (lambda (world creature)
+                                                  (unless (member (world-story-number world) '(5 6))
+                                                    (setf (creature-removep creature) t)))))))))
+  (defun winter-shooting-star (world)
+    (winter-ambient-guest world :winter-shooting-star "*-" 3/4 20))
+  (defun winter-owl (world)
+    (winter-ambient-guest world :winter-owl "vOv" 3/20 100))
+  (dolist (kind '(:winter-shooting-star :winter-owl))
+    (register-creature-restyler kind
+      (lambda (world creature)
+        (let ((*scene-palette* :winter))
+          (%set-creature-colors creature :style (color-style :far :theme (world-theme world)))))))
+  (setf *scene-guest-spawners*
+        (acons :winter (list (list '(5 6) #'winter-shooting-star :isolated)
+                             (list '(5 6) #'winter-owl :isolated))
+               (remove :winter *scene-guest-spawners* :key #'car)))
 
 (setf (scene-definition-background (scene-definition-for :winter)) 'populate-winter-background
       (scene-definition-weather-sheet (scene-definition-for :winter)) (quote make-winter-weather-sheet)

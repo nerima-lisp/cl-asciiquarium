@@ -1,13 +1,12 @@
 (in-package #:cl-asciiquarium/test)
 
 (progn
-  (defparameter *density-motion-enabled* '((:christmas . t) (:winter . nil) (:sakura . nil)))
+  (defparameter *density-motion-enabled* '((:christmas . t) (:winter . t) (:sakura . nil)))
   (defun density-positions (world)
     (let ((positions (make-hash-table :test #'eq)))
       (dolist (creature (cl-asciiquarium::world-%creatures world) positions)
         (unless (or (cl-asciiquarium::creature-removep creature)
-                    (member (cl-asciiquarium::creature-kind creature)
-                            '(:rain-sheet :storm-sheet :snow-sheet :flash :petal-curtain)))
+                    (member (cl-asciiquarium::creature-kind creature) '(:rain-sheet :storm-sheet :snow-sheet :flash :petal-curtain :winter-aurora)))
           (setf (gethash creature positions)
                 (list (floor (cl-asciiquarium::creature-x creature))
                       (floor (cl-asciiquarium::creature-y creature))

@@ -4,6 +4,7 @@
 | --- | --- | --- |
 | 1 | Initial snow depth is 0 instead of 1. | FR-021 requires a new scene to start at depth 0. |
 | 1–12 | The status bar includes a creature count and uses the application's labels. | FR-003 requires the creature count and the existing status format. |
+| 1–12 | Storyboard comparisons omit added ambient actors and automatic guests. | Landscape and landmark comparisons retain their existing bounds. |
 | 3–4 | The hare crosses the shore instead of remaining near the snowman. | FR-007 requires the hare to cross the shore in scene 2. |
 | 8 and later ticks in scene 4 | The fox remains visible until tick 2144 rather than leaving at tick 1982. | Implementation judgment: preserve the existing boundary test, which requires visibility through scene tick 494 and departure at tick 495. |
 | 9–10 | Blizzard flakes form longer bands than in the storyboard. | The shorter candidate exceeded the NFR-004 rendering limit in all three measurements below. |

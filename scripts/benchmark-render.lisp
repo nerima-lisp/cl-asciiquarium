@@ -279,7 +279,20 @@ return the total UTF-8 bytes those frames write to the terminal."
     (format t "Christmas blizzard / aquarium storm: ~{~,6F~^, ~}; median ~,6F~%"
             blizzard-ratios (%median blizzard-ratios))
     (unless (and (<= (%median snow-ratios) 1.2) (<= (%median blizzard-ratios) 1.2))
-      (error "Seasonal rendering exceeds the 1.2x budget"))))
+      (error "Seasonal rendering exceeds the 1.2x budget")))
+(let ((snow-ratios nil) (blizzard-ratios nil))
+  (dotimes (sample 5)
+    (let* ((seed (+ 4242 sample))
+           (aquarium (benchmark-seasonal-sample :aquarium :storm seed))
+           (snow (benchmark-seasonal-sample :winter :snow seed))
+           (aquarium-again (benchmark-seasonal-sample :aquarium :storm seed))
+           (blizzard (benchmark-seasonal-sample :winter :blizzard seed)))
+      (push (/ snow aquarium) snow-ratios)
+      (push (/ blizzard aquarium-again) blizzard-ratios)))
+  (format t "~&Winter snow / aquarium storm: ~{~,6F~^, ~}; median ~,6F~%" snow-ratios (%median snow-ratios))
+  (format t "Winter blizzard / aquarium storm: ~{~,6F~^, ~}; median ~,6F~%" blizzard-ratios (%median blizzard-ratios))
+  (unless (and (<= (%median snow-ratios) 1.2) (<= (%median blizzard-ratios) 1.2))
+    (error "Winter rendering exceeds the 1.2x budget"))))
 
 
 
